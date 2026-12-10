@@ -40,6 +40,24 @@
     { age: 65, name: '樂活退休', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
   ];
 
+  // 四個關卡：難度越高，速度、量表下降、障礙越多，財富計算倍率也越高
+  const LEVELS = [
+    { id: 'breakfast', name: '街角早餐店', stars: 1, color: '#27ae60', speed: 0.85, decay: 0.8, density: 0.9, obs: 0.85,
+      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85 },
+    { id: 'startup', name: '新創小公司', stars: 2, color: '#3b82f6', speed: 1, decay: 1, density: 1, obs: 1,
+      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80 },
+    { id: 'tech', name: '上市科技公司', stars: 3, color: '#9b59b6', speed: 1.15, decay: 1.15, density: 1.1, obs: 1.15,
+      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80 },
+    { id: 'global', name: '跨國集團', stars: 4, color: '#e74c3c', speed: 1.3, decay: 1.3, density: 1.2, obs: 1.3,
+      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75 }
+  ];
+  let level = LEVELS[0];
+  const bestKey = (lv) => 'runlife_best_' + lv.id;
+  const getBest = (lv) => +store.get(bestKey(lv), 0) || 0;
+  function levelRule(lv) {
+    return '財富：里程 ×' + lv.distMul + '・道具 +' + lv.itemVal + '・人生平衡 ×' + lv.balMul;
+  }
+
   const END_TEXT = {
     health: '身體撐不住了……別忘了好好睡覺、吃得健康！',
     work: '工作停擺了……再加把勁，別讓拖延拖垮你！',
@@ -73,7 +91,7 @@
   }
 
   // ================= 遊戲狀態 =================
-  let state = 'title'; // title | how | count | play | paused | over
+  let state = 'title'; // title | how | level | count | play | paused | over
   const player = { x: W / 2, y: 600, vx: 0, r: 16, phase: 0, invuln: 0 };
   let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
   let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
@@ -84,7 +102,8 @@
   }
 
   function reset() {
-    meters = { health: 80, work: 80, joy: 80 };
+    const m0 = level.startMeter;
+    meters = { health: m0, work: m0, joy: m0 };
     distPx = 0;
     score = 0;
     stageIdx = 0;
@@ -113,7 +132,7 @@
   }
 
   const age = () => START_AGE + distPx / PX_PER_M / M_PER_YEAR;
-  const baseSpeed = () => 280 + Math.min(age() - START_AGE, 82) * 3;
+  const baseSpeed = () => (280 + Math.min(age() - START_AGE, 82) * 3) * level.speed;
 
   // ================= 操作：陀螺儀 =================
   const gyro = { active: false, gamma: 0, beta: 0, baseBeta: null, last: 0, fwd: false };
@@ -207,7 +226,7 @@
       do { x = rand(ROAD_L + 26, ROAD_R - 26); tries++; } while (xs.some((o) => Math.abs(o - x) < 110) && tries < 20);
       xs.push(x);
     }
-    const obsChance = 0.4 + Math.min(0.2, (a - START_AGE) * 0.004);
+    const obsChance = Math.min(0.8, (0.4 + Math.min(0.2, (a - START_AGE) * 0.004)) * level.obs);
     let obsInRow = 0;
     xs.forEach((x) => {
       // 同一排最多一個障礙，保證一定有路可走
@@ -240,11 +259,57 @@
     reset();
     show('scrTitle', true);
     show('scrHow', false);
+    show('scrLevel', false);
     show('scrOver', false);
     show('scrPause', false);
     show('hudBtns', false);
-    const best = +store.get('runlife_best', 0);
-    $('titleBest').textContent = best > 0 ? '最高分：' + best : '';
+    Sound.stopMusic();
+  }
+
+  function buildLevelList() {
+    const list = $('levelList');
+    list.textContent = '';
+    LEVELS.forEach((lv) => {
+      const b = document.createElement('button');
+      b.className = 'level-btn';
+      b.style.setProperty('--lv', lv.color);
+      const name = document.createElement('span');
+      name.className = 'lv-name';
+      name.textContent = lv.name;
+      const stars = document.createElement('span');
+      stars.className = 'lv-stars';
+      stars.textContent = '★'.repeat(lv.stars) + '☆'.repeat(4 - lv.stars);
+      const rule = document.createElement('span');
+      rule.className = 'lv-rule';
+      rule.textContent = levelRule(lv);
+      b.append(name, stars, rule);
+      if (lv.hitLoss) {
+        const loss = document.createElement('span');
+        loss.className = 'lv-rule lv-loss';
+        loss.textContent = '撞到障礙：財富 -' + lv.hitLoss;
+        b.append(loss);
+      }
+      const best = getBest(lv);
+      if (best > 0) {
+        const be = document.createElement('span');
+        be.className = 'lv-best';
+        be.textContent = '本關最高財富：' + best;
+        b.append(be);
+      }
+      b.addEventListener('click', (e) => { e.preventDefault(); level = lv; requestGyro(); startGame(); });
+      list.append(b);
+    });
+  }
+
+  function toLevelSelect() {
+    if (state === 'over') reset();
+    state = 'level';
+    buildLevelList();
+    show('scrTitle', false);
+    show('scrOver', false);
+    show('scrPause', false);
+    show('hudBtns', false);
+    show('scrLevel', true);
     Sound.stopMusic();
   }
 
@@ -256,6 +321,7 @@
     show('scrOver', false);
     show('scrPause', false);
     show('scrHow', false);
+    show('scrLevel', false);
     show('hudBtns', true);
     touch.active = false;
     touch.boost = false;
@@ -293,9 +359,12 @@
     const win = reasonKey === 'win';
     if (win) Sound.win(); else Sound.over();
     const final = Math.floor(score);
-    const best = +store.get('runlife_best', 0);
+    const best = getBest(level);
     const isNew = final > best;
-    if (isNew) store.set('runlife_best', final);
+    if (isNew) store.set(bestKey(level), final);
+    const tag = $('overLevel');
+    tag.textContent = level.name;
+    tag.style.setProperty('--lv', level.color);
     $('overTitle').textContent = win ? '人生圓滿！' : '人生跑完了';
     $('overReason').textContent = win
       ? '你跑完了 100 年的人生，把健康、工作、快樂都顧好了！'
@@ -338,7 +407,7 @@
   }
 
   function update(dt) {
-    if (state === 'title' || state === 'how') {
+    if (state === 'title' || state === 'how' || state === 'level') {
       scrollWorld(150 * dt);
       updatePlayerAnim(dt, 150);
       updateColors(dt);
@@ -378,7 +447,7 @@
 
     // 量表隨時間下降
     const a = age();
-    const decay = (2.8 + (a - START_AGE) * 0.012) * dt;
+    const decay = (2.8 + (a - START_AGE) * 0.012) * level.decay * dt;
     for (const k of METER_KEYS) meters[k] = Math.max(0, meters[k] - decay);
 
     // 人生平衡判定
@@ -388,11 +457,11 @@
     const nowBalanced = mn >= 35 && mx - mn <= 20;
     if (nowBalanced && !balanced) {
       Sound.balance();
-      floaters.push({ text: '人生平衡 ×2', x: W / 2, y: player.y - 70, t: 0, color: '#e08a00', big: true });
+      floaters.push({ text: '人生平衡 財富×' + level.balMul, x: W / 2, y: player.y - 70, t: 0, color: '#e08a00', big: true });
     }
     balanced = nowBalanced;
-    const mult = balanced ? 2 : 1;
-    score += (dy / PX_PER_M) * mult;
+    const mult = balanced ? level.balMul : 1;
+    score += (dy / PX_PER_M) * level.distMul * mult;
 
     // 階段切換
     if (stageIdx < STAGES.length - 1 && a >= STAGES[stageIdx + 1].age) {
@@ -405,7 +474,7 @@
     nextSpawn -= dy;
     if (nextSpawn <= 0) {
       spawnRow();
-      nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1);
+      nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1) / level.density;
     }
 
     // 物件移動與碰撞
@@ -427,7 +496,7 @@
         if (d2 < rr * rr) {
           o.dead = true;
           meters[o.meter] = Math.min(100, meters[o.meter] + 22);
-          score += 10 * mult;
+          score += level.itemVal * mult;
           pickups++;
           Sound.pick(o.type);
           burst(o.x, o.y, METERS[o.meter].color, 10);
@@ -445,6 +514,10 @@
           if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) { /* 忽略 */ } }
           burst(o.x, o.y, '#555', 12);
           floaters.push({ text: METERS[o.meter].obsName + ' -' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: '#e23d3d' });
+          if (level.hitLoss > 0 && score > 0) {
+            score = Math.max(0, score - level.hitLoss);
+            floaters.push({ text: '財富 -' + level.hitLoss, x: o.x, y: o.y + 14, t: 0, color: '#e23d3d' });
+          }
         }
       }
     }
@@ -751,9 +824,11 @@
     const x = player.x;
     const y = player.y;
     if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
-    const a = (state === 'title' || state === 'how') ? 30 : age();
-    const hair = a < 45 ? '#3b2a20' : a < 65 ? '#7d6e62' : '#e2e2e2';
-    const shirt = '#ff7a3d';
+    const a = (state === 'title' || state === 'how' || state === 'level') ? 30 : age();
+    // 主角造型參考封面插畫：棕色刺蝟頭、白 T 橘邊、深藍短褲、紅色跑鞋
+    const hair = a < 45 ? '#7a4a24' : a < 65 ? '#8c7b6b' : '#e4e4e4';
+    const hairHi = a < 45 ? '#a5683a' : a < 65 ? '#b2a393' : '#ffffff';
+    const skin = '#f5c9a0';
     const sw = Math.sin(player.phase);
     const lean = clamp(player.vx / 1200, -0.35, 0.35);
 
@@ -762,37 +837,91 @@
 
     // 影子
     ctx.fillStyle = 'rgba(0,0,0,0.2)';
-    ctx.beginPath(); ctx.ellipse(0, 22, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 24, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
 
     ctx.rotate(lean);
+    ctx.lineJoin = 'round';
 
-    // 腿（從背後看，左右腳交替）
-    ctx.fillStyle = '#34495e';
-    roundRect(ctx, -9, 6 + sw * 6, 7, 16, 3); ctx.fill();
-    roundRect(ctx, 2, 6 - sw * 6, 7, 16, 3); ctx.fill();
+    // 腿與紅色跑鞋（從背後看，左右腳交替）
+    const legs = [[-9, sw], [2, -sw]];
+    for (const [lx, k] of legs) {
+      ctx.fillStyle = skin;
+      roundRect(ctx, lx, 8 + k * 6, 7, 14, 3); ctx.fill();
+      ctx.fillStyle = '#e0483e';
+      roundRect(ctx, lx - 1, 18 + k * 6, 9, 8, 3); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(lx - 1, 23 + k * 6, 9, 2);
+    }
+
+    // 深藍短褲（側邊白線）
+    ctx.fillStyle = '#262b3d';
+    roundRect(ctx, -13, 1, 26, 12, 4); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    roundRect(ctx, -10, 18 + sw * 6, 9, 6, 3); ctx.fill();
-    roundRect(ctx, 1, 18 - sw * 6, 9, 6, 3); ctx.fill();
+    ctx.fillRect(-13, 3, 2, 9);
+    ctx.fillRect(11, 3, 2, 9);
 
-    // 手臂
-    ctx.fillStyle = '#f2c094';
-    roundRect(ctx, -19, -10 - sw * 6, 6, 16, 3); ctx.fill();
-    roundRect(ctx, 13, -10 + sw * 6, 6, 16, 3); ctx.fill();
+    // 手臂（握拳擺動）
+    const arms = [[-20, -sw], [14, sw]];
+    for (const [ax, k] of arms) {
+      ctx.fillStyle = skin;
+      roundRect(ctx, ax, -8 + k * 6, 6, 14, 3); ctx.fill();
+      ctx.beginPath(); ctx.arc(ax + 3, 6 + k * 6, 3.6, 0, Math.PI * 2); ctx.fill();
+    }
 
-    // 身體
-    ctx.fillStyle = shirt;
-    roundRect(ctx, -14, -14, 28, 24, 8); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    // 白色 T 恤 + 橘色滾邊
+    ctx.fillStyle = '#fbfbfb';
+    roundRect(ctx, -15, -15, 30, 19, 8); ctx.fill();
+    roundRect(ctx, -21, -14, 9, 9, 3); ctx.fill();
+    roundRect(ctx, 12, -14, 9, 9, 3); ctx.fill();
+    ctx.strokeStyle = '#d5d8de';
+    ctx.lineWidth = 1;
+    roundRect(ctx, -15, -15, 30, 19, 8); ctx.stroke();
+    ctx.fillStyle = '#f39c34';
+    ctx.fillRect(-21, -7, 9, 2.2);
+    ctx.fillRect(12, -7, 9, 2.2);
+    ctx.fillRect(-15, 1.8, 30, 2.2);
+    ctx.fillStyle = '#f39c34';
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(Math.floor(a)), 0, -1);
+    ctx.fillText(String(Math.floor(a)), 0, -5);
 
-    // 頭
-    ctx.fillStyle = '#f2c094';
-    ctx.beginPath(); ctx.arc(0, -22, 11, 0, Math.PI * 2); ctx.fill();
+    // 脖子、耳朵、頭
+    ctx.fillStyle = skin;
+    ctx.fillRect(-3.5, -19, 7, 5);
+    ctx.beginPath(); ctx.arc(-10.5, -24, 3, 0, Math.PI * 2); ctx.arc(10.5, -24, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -25, 10.5, 0, Math.PI * 2); ctx.fill();
+    // 橘色領口
+    ctx.strokeStyle = '#f39c34';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, -16, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+
+    // 棕色刺蝟頭（四周翹起的髮尖）
     ctx.fillStyle = hair;
-    ctx.beginPath(); ctx.arc(0, -24, 11, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -22, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    const spikes = 7;
+    for (let i = 0; i <= spikes * 2; i++) {
+      const t = i / (spikes * 2);
+      const ang = Math.PI * (0.9 + t * 1.2);
+      const rr = i % 2 === 0 ? 10.5 : 13.5 + ((i * 5) % 3) * 0.7;
+      const px = Math.cos(ang) * rr;
+      const py = -26 + Math.sin(ang) * rr;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -26, 11, 0, Math.PI * 2); ctx.fill();
+    // 後腦勺的髮尾
+    ctx.beginPath();
+    ctx.moveTo(-9, -21); ctx.lineTo(-6, -14); ctx.lineTo(-3, -19);
+    ctx.lineTo(0, -13.5); ctx.lineTo(3, -19); ctx.lineTo(6, -14); ctx.lineTo(9, -21);
+    ctx.closePath();
+    ctx.fill();
+    // 頭髮亮部
+    ctx.strokeStyle = hairHi;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-5, -31); ctx.quadraticCurveTo(-1, -27, -4, -22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(7, -28, 5, -23); ctx.stroke();
 
     ctx.restore();
 
@@ -872,7 +1001,9 @@
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#2b2d42';
     ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('分數', W - 22, 26);
+    ctx.fillStyle = level.color;
+    ctx.fillText(level.name + '｜財富', W - 22, 26);
+    ctx.fillStyle = '#2b2d42';
     ctx.font = '900 24px sans-serif';
     ctx.fillText(String(Math.floor(score)), W - 22, 50);
     ctx.font = 'bold 13px sans-serif';
@@ -886,11 +1017,11 @@
       ctx.translate(W / 2, 104);
       ctx.scale(pulse, pulse);
       ctx.fillStyle = '#ffb020';
-      roundRect(ctx, -62, -13, 124, 26, 13); ctx.fill();
+      roundRect(ctx, -70, -13, 140, 26, 13); ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 14px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('人生平衡 分數×2', 0, 1);
+      ctx.fillText('人生平衡 財富×' + level.balMul, 0, 1);
       ctx.restore();
     }
 
@@ -908,7 +1039,7 @@
     if (shake > 0) ctx.translate(rand(-5, 5) * shake * 3, rand(-5, 5) * shake * 3);
     drawScene();
 
-    if (state !== 'title' && state !== 'how') {
+    if (state !== 'title' && state !== 'how' && state !== 'level') {
       for (const o of objects) drawObject(o);
     }
     for (const p of particles) {
@@ -917,7 +1048,7 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    drawPlayer();
+    if (state !== 'title' && state !== 'how' && state !== 'level') drawPlayer();
 
     for (const f of floaters) {
       ctx.globalAlpha = clamp(1.1 - f.t, 0, 1);
@@ -994,11 +1125,12 @@
   // ================= 介面按鈕 =================
   function bindTap(id, fn) { $(id).addEventListener('click', (e) => { e.preventDefault(); fn(); }); }
 
-  bindTap('btnStart', () => { requestGyro(); startGame(); });
+  bindTap('btnStart', () => { Sound.init(); Sound.click(); toLevelSelect(); });
+  bindTap('btnLevelBack', () => { Sound.click(); toTitle(); });
+  bindTap('btnLevels', () => { Sound.click(); toLevelSelect(); });
   bindTap('btnRetry', () => { requestGyro(); startGame(); });
   bindTap('btnHow', () => { Sound.init(); Sound.click(); state = 'how'; show('scrTitle', false); show('scrHow', true); });
   bindTap('btnHowBack', () => { Sound.click(); state = 'title'; show('scrHow', false); show('scrTitle', true); });
-  bindTap('btnHome', () => { Sound.click(); toTitle(); });
   bindTap('btnQuit', () => { Sound.click(); toTitle(); });
   bindTap('btnPause', () => { Sound.click(); pauseGame(); });
   bindTap('btnResume', () => { resumeGame(); });
