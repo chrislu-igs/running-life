@@ -113,7 +113,7 @@ canvas#game { display: block; touch-action: none; }
 .over { gap: .6rem; padding: 1rem 1rem 1.1rem; }
 .over-head { display: flex; align-items: center; gap: .75rem; width: 100%; justify-content: center; }
 .over-title { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; }
-.over-title h2 { font-size: 1.5rem; line-height: 1.2; }
+.card .over-title h2 { font-size: 1.5rem; line-height: 1.2; }
 .face {
   width: 3.8rem;
   height: 3.8rem;
@@ -122,7 +122,7 @@ canvas#game { display: block; touch-action: none; }
   border: .2rem solid #ff7a3d;
   background: #fff;
 }
-.over-reason { font-size: .88rem; line-height: 1.45; }
+.tip.over-reason { font-size: .88rem; line-height: 1.45; }
 .btn-row { display: flex; gap: .6rem; width: 100%; }
 .btn-row .btn { flex: 1; font-size: 1.1rem; padding: .7rem .5rem; }
 .level-tag {

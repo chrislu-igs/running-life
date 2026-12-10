@@ -24,7 +24,7 @@
   const PX_PER_M = 40;     // 40 像素 = 1 公尺
   const M_PER_YEAR = 25;   // 每跑 25 公尺長 1 歲
   const START_AGE = 18;
-  const END_AGE = 100;
+  const END_AGE = 70;        // 跑到 70 歲過關；最慢的關卡不加速約 2 分 54 秒，不超過 3 分鐘
 
   const METERS = {
     health: { name: '健康', color: '#3cb371', item: 'apple', obs: 'moon', obsName: '熬夜' },
@@ -36,20 +36,20 @@
   const STAGES = [
     { age: 18, name: '校園時光', side: '#8fd16a', side2: '#80c45c', road: '#e2825a', line: '#fff3e6', decor: ['tree', 'bush', 'bench', 'tree'] },
     { age: 23, name: '職場新鮮人', side: '#dfe3e8', side2: '#d0d5dc', road: '#a3aebb', line: '#f3f6f9', decor: ['plant', 'desk', 'cooler', 'plant'] },
-    { age: 40, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
-    { age: 65, name: '樂活退休', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
+    { age: 35, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
+    { age: 55, name: '樂活熟齡', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
   ];
 
   // 四個關卡：難度越高，速度、量表下降、障礙越多，財富計算倍率也越高
   const LEVELS = [
     { id: 'breakfast', name: '街角早餐店', stars: 1, color: '#27ae60', speed: 0.85, decay: 0.8, density: 0.9, obs: 0.85,
-      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 2.8 },
+      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 3.0 },
     { id: 'startup', name: '新創小公司', stars: 2, color: '#3b82f6', speed: 1, decay: 1, density: 1, obs: 1,
-      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.6 },
+      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.8 },
     { id: 'tech', name: '上市科技公司', stars: 3, color: '#9b59b6', speed: 1.15, decay: 1.15, density: 1.1, obs: 1.15,
-      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.4 },
+      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.6 },
     { id: 'global', name: '跨國集團', stars: 4, color: '#e74c3c', speed: 1.3, decay: 1.3, density: 1.2, obs: 1.3,
-      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.2 }
+      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.4 }
   ];
   let level = LEVELS[0];
   const bestKey = (lv) => 'runlife_best_' + lv.id;
@@ -96,7 +96,7 @@
   let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
   let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
   let pickups, shake, banner, flash, curColors, playTime, scrollY;
-  let nextSweep, sweepTipShown, sweepsDodged;
+  let nextSweep, sweepTipShown;
 
   function colorsOf(st) {
     return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
@@ -115,7 +115,6 @@
     nextSpawn = 420;
     nextSweep = 9;
     sweepTipShown = false;
-    sweepsDodged = 0;
     nextDecor = 0;
     boosting = false;
     wasBoosting = false;
@@ -240,7 +239,7 @@
       if (isObs) {
         obsInRow++;
         const k = METER_KEYS[(Math.random() * 3) | 0];
-        const drift = a >= 40 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 40)) : 0;
+        const drift = a >= 35 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 35)) : 0;
         objects.push({ kind: 'obs', meter: k, type: METERS[k].obs, x, y: -40, r: 18, vx: drift, t: Math.random() * 6 });
       } else {
         const k = pickNeededMeter();
@@ -249,23 +248,24 @@
     });
   }
 
-  const SWEEP_W = 150;
+  // 長度橫跨整條跑道：左右閃躲不掉，只能加速搶先通過；站在遠離來向的一側可以多爭取一點時間
+  const SWEEP_W = ROAD_R - ROAD_L + 20;
   const SWEEP_H = 26;
-  const SWEEP_VX = 420;
+  const SWEEP_VX = 500;
   function spawnSweep() {
     // 不論跑多快，都固定在「不加速就會撞上」的前 sweepWarn 秒出現警告，
-    // 玩家在警告後約 1.5～2 秒內開始加速就能搶先通過
+    // 站在跑道中間時，警告後約 1.2～1.8 秒內開始加速就能搶先通過
     const v = baseSpeed();
     const T = level.sweepWarn;
     const y0 = player.y - 4 - v * T;
     const dir = Math.random() < 0.5 ? 1 : -1;      // 1 = 從左往右
     const h = SWEEP_VX;
-    const x0 = player.x - dir * h * T;             // 瞄準主角目前的位置
+    const x0 = W / 2 - dir * h * T;                // T 秒後正好蓋滿整條跑道
     objects.push({ kind: 'sweep', meter: 'health', x: x0, y: y0, w: SWEEP_W, hh: SWEEP_H, vx: dir * h, dir, t: 0 });
     Sound.warn();
     if (!sweepTipShown) {
       sweepTipShown = true;
-      toast('臨時加班從側邊衝過來！往前傾或往上滑，加速衝過去！', 3400);
+      toast('臨時加班橫衝過整條跑道！往遠離它的一側移動，再加速衝過去！', 3600);
     }
   }
 
@@ -277,7 +277,11 @@
     const pr = player.r - 3;
     const nx = clamp(px, o.x - o.w / 2, o.x + o.w / 2);
     const ny = clamp(py, o.y - o.hh / 2, o.y + o.hh / 2);
-    if (player.invuln <= 0 && (px - nx) * (px - nx) + (py - ny) * (py - ny) < pr * pr) {
+    const overlap = (px - nx) * (px - nx) + (py - ny) * (py - ny) < pr * pr;
+    if (overlap && player.invuln > 0) {
+      // 無敵時間內穿過：不扣分，也不算閃過
+      o.hit = true;
+    } else if (overlap) {
       o.hit = true;
       meters.health = Math.max(0, meters.health - 16);
       meters.joy = Math.max(0, meters.joy - 16);
@@ -296,7 +300,6 @@
     } else if (o.y - o.hh / 2 > py + pr) {
       // 主角已經通過這一排，閃過成功
       o.passed = true;
-      sweepsDodged++;
       const bonus = level.itemVal * 2 * mult;
       score += bonus;
       Sound.dodge();
@@ -433,7 +436,7 @@
     tag.style.setProperty('--lv', level.color);
     $('overTitle').textContent = win ? '人生圓滿！' : '人生跑完了';
     $('overReason').textContent = win
-      ? '你跑完了 100 年的人生，把健康、工作、快樂都顧好了！'
+      ? '你一路跑到 70 歲，把健康、工作、快樂都顧好了！'
       : END_TEXT[reasonKey];
     $('overScore').textContent = final;
     $('overAge').textContent = Math.floor(Math.min(age(), END_AGE)) + ' 歲';
@@ -804,7 +807,7 @@
     const right = o.x + o.w / 2;
     const offscreen = right < 0 || left > W;
     const blink = Math.floor(o.t * 8) % 2 === 0;
-    if (!o.passed && !o.hit && (right < ROAD_L || left > ROAD_R)) {
+    if (state !== 'over' && !o.passed && !o.hit && (right < ROAD_L || left > ROAD_R)) {
       // 還沒衝進跑道：整排畫紅色虛線警告
       ctx.save();
       ctx.globalAlpha = blink ? 0.75 : 0.35;
@@ -998,8 +1001,8 @@
     if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
     const a = (state === 'title' || state === 'how' || state === 'level') ? 30 : age();
     // 主角造型參考封面插畫：棕色刺蝟頭、白 T 橘邊、深藍短褲、紅色跑鞋
-    const hair = a < 45 ? '#7a4a24' : a < 65 ? '#8c7b6b' : '#e4e4e4';
-    const hairHi = a < 45 ? '#a5683a' : a < 65 ? '#b2a393' : '#ffffff';
+    const hair = a < 40 ? '#7a4a24' : a < 55 ? '#8c7b6b' : '#e4e4e4';
+    const hairHi = a < 40 ? '#a5683a' : a < 55 ? '#b2a393' : '#ffffff';
     const skin = '#f5c9a0';
     const sw = Math.sin(player.phase);
     const lean = clamp(player.vx / 1200, -0.35, 0.35);
