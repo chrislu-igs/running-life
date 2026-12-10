@@ -119,7 +119,7 @@ canvas#game { display: block; touch-action: none; }
   height: 3.8rem;
   flex: none;
   border-radius: 50%;
-  border: .2rem solid #ff7a3d;
+  border: .2rem solid #2f6fd6;
   background: #fff;
 }
 .tip.over-reason { font-size: .88rem; line-height: 1.45; }

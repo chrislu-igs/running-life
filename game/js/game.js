@@ -1000,9 +1000,11 @@
     const y = player.y;
     if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
     const a = (state === 'title' || state === 'how' || state === 'level') ? 30 : age();
-    // 主角造型參考封面插畫：棕色刺蝟頭、白 T 橘邊、深藍短褲、紅色跑鞋
-    const hair = a < 40 ? '#7a4a24' : a < 55 ? '#8c7b6b' : '#e4e4e4';
-    const hairHi = a < 40 ? '#a5683a' : a < 55 ? '#b2a393' : '#ffffff';
+    // 主角造型參考插畫：棕色刺蝟頭、白 T（藍色領口與袖口、橘色斜線）、深色短褲橘色側線、紅色跑鞋
+    const hair = a < 40 ? '#865227' : a < 55 ? '#8c7b6b' : '#e4e4e4';
+    const hairHi = a < 40 ? '#b47a45' : a < 55 ? '#b2a393' : '#ffffff';
+    const blue = '#2f6fd6';
+    const orange = '#f39c34';
     const skin = '#f5c9a0';
     const sw = Math.sin(player.phase);
     const lean = clamp(player.vx / 1200, -0.35, 0.35);
@@ -1028,10 +1030,10 @@
       ctx.fillRect(lx - 1, 23 + k * 6, 9, 2);
     }
 
-    // 深藍短褲（側邊白線）
-    ctx.fillStyle = '#262b3d';
+    // 深色短褲（側邊橘線）
+    ctx.fillStyle = '#2d3140';
     roundRect(ctx, -13, 1, 26, 12, 4); ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = orange;
     ctx.fillRect(-13, 3, 2, 9);
     ctx.fillRect(11, 3, 2, 9);
 
@@ -1043,19 +1045,28 @@
       ctx.beginPath(); ctx.arc(ax + 3, 6 + k * 6, 3.6, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 白色 T 恤 + 橘色滾邊
+    // 白色 T 恤：袖口藍邊加橘線、衣身一道橘色斜線
     ctx.fillStyle = '#fbfbfb';
     roundRect(ctx, -15, -15, 30, 19, 8); ctx.fill();
     roundRect(ctx, -21, -14, 9, 9, 3); ctx.fill();
     roundRect(ctx, 12, -14, 9, 9, 3); ctx.fill();
+    ctx.save();
+    roundRect(ctx, -15, -15, 30, 19, 8); ctx.clip();
+    ctx.fillStyle = orange;
+    ctx.beginPath();
+    ctx.moveTo(-15, 1); ctx.lineTo(15, -9); ctx.lineTo(15, -5.5); ctx.lineTo(-15, 4.5);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = '#d5d8de';
     ctx.lineWidth = 1;
     roundRect(ctx, -15, -15, 30, 19, 8); ctx.stroke();
-    ctx.fillStyle = '#f39c34';
-    ctx.fillRect(-21, -7, 9, 2.2);
-    ctx.fillRect(12, -7, 9, 2.2);
-    ctx.fillRect(-15, 1.8, 30, 2.2);
-    ctx.fillStyle = '#f39c34';
+    ctx.fillStyle = blue;
+    ctx.fillRect(-21, -7.5, 9, 2.6);
+    ctx.fillRect(12, -7.5, 9, 2.6);
+    ctx.fillStyle = orange;
+    ctx.fillRect(-21, -9.3, 9, 1.4);
+    ctx.fillRect(12, -9.3, 9, 1.4);
+    ctx.fillStyle = blue;
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(Math.floor(a)), 0, -5);
@@ -1065,8 +1076,8 @@
     ctx.fillRect(-3.5, -19, 7, 5);
     ctx.beginPath(); ctx.arc(-10.5, -24, 3, 0, Math.PI * 2); ctx.arc(10.5, -24, 3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(0, -25, 10.5, 0, Math.PI * 2); ctx.fill();
-    // 橘色領口
-    ctx.strokeStyle = '#f39c34';
+    // 藍色領口
+    ctx.strokeStyle = blue;
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(0, -16, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
 
