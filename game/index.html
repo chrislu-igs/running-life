@@ -54,6 +54,7 @@
         <div class="how-row"><canvas class="ico" data-k="apple"></canvas><span>蘋果：補<b class="c-h">健康</b></span><canvas class="ico" data-k="moon"></canvas><span>熬夜：扣<b class="c-h">健康</b></span></div>
         <div class="how-row"><canvas class="ico" data-k="laptop"></canvas><span>筆電：補<b class="c-w">工作</b></span><canvas class="ico" data-k="snail"></canvas><span>拖延：扣<b class="c-w">工作</b></span></div>
         <div class="how-row"><canvas class="ico" data-k="heart"></canvas><span>愛心：補<b class="c-j">快樂</b></span><canvas class="ico" data-k="cloud"></canvas><span>壓力：扣<b class="c-j">快樂</b></span></div>
+        <div class="how-row wide"><canvas class="ico wide-ico" data-k="sweep"></canvas><span><b class="c-r">臨時加班</b>會從側邊橫衝過來，扣<b class="c-h">健康</b>和<b class="c-j">快樂</b>。看到 <b class="c-r">!</b> 警告就<b>加速</b>衝過去，閃過還有財富加成！</span></div>
       </div>
       <p class="tip">三條量表都在 35 以上、而且差距不到 20 時，會進入<b class="c-b">人生平衡</b>，財富加倍累積！</p>
       <p class="tip">跑得越遠、收集越多道具，<b class="c-b">財富</b>就越多。共有四個關卡，難度越高，財富加成也越多。</p>
@@ -80,20 +81,28 @@
   <!-- 結束畫面 -->
   <div id="scrOver" class="screen hidden">
     <div class="card over">
-      <img class="face" src="img/face.png" alt="">
-      <div id="overLevel" class="level-tag"></div>
-      <h2 id="overTitle">人生跑完了</h2>
-      <p id="overReason" class="tip"></p>
-      <div class="score-big"><span>財富</span><b id="overScore">0</b></div>
+      <div class="over-head">
+        <img class="face" src="img/face.png" alt="">
+        <div class="over-title">
+          <div id="overLevel" class="level-tag"></div>
+          <h2 id="overTitle">人生跑完了</h2>
+        </div>
+      </div>
+      <p id="overReason" class="tip over-reason"></p>
+      <div class="score-big">
+        <span>財富 <em id="overNew" class="new-best hidden">新紀錄！</em></span>
+        <b id="overScore">0</b>
+      </div>
       <div class="stats">
         <div><span>跑到</span><b id="overAge">18 歲</b></div>
         <div><span>里程</span><b id="overDist">0 公尺</b></div>
-        <div><span>收集道具</span><b id="overPick">0 個</b></div>
-        <div><span>本關最高財富</span><b id="overBest">0</b></div>
+        <div><span>道具</span><b id="overPick">0 個</b></div>
+        <div><span>本關最高</span><b id="overBest">0</b></div>
       </div>
-      <div id="overNew" class="new-best hidden">新紀錄！</div>
-      <button id="btnRetry" class="btn">再玩一次</button>
-      <button id="btnLevels" class="btn secondary">換關卡</button>
+      <div class="btn-row">
+        <button id="btnRetry" class="btn">再玩一次</button>
+        <button id="btnLevels" class="btn secondary">換關卡</button>
+      </div>
     </div>
   </div>
 

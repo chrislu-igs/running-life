@@ -43,13 +43,13 @@
   // 四個關卡：難度越高，速度、量表下降、障礙越多，財富計算倍率也越高
   const LEVELS = [
     { id: 'breakfast', name: '街角早餐店', stars: 1, color: '#27ae60', speed: 0.85, decay: 0.8, density: 0.9, obs: 0.85,
-      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85 },
+      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 2.8 },
     { id: 'startup', name: '新創小公司', stars: 2, color: '#3b82f6', speed: 1, decay: 1, density: 1, obs: 1,
-      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80 },
+      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.6 },
     { id: 'tech', name: '上市科技公司', stars: 3, color: '#9b59b6', speed: 1.15, decay: 1.15, density: 1.1, obs: 1.15,
-      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80 },
+      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.4 },
     { id: 'global', name: '跨國集團', stars: 4, color: '#e74c3c', speed: 1.3, decay: 1.3, density: 1.2, obs: 1.3,
-      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75 }
+      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.2 }
   ];
   let level = LEVELS[0];
   const bestKey = (lv) => 'runlife_best_' + lv.id;
@@ -96,6 +96,7 @@
   let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
   let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
   let pickups, shake, banner, flash, curColors, playTime, scrollY;
+  let nextSweep, sweepTipShown, sweepsDodged;
 
   function colorsOf(st) {
     return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
@@ -112,6 +113,9 @@
     floaters = [];
     decor = [];
     nextSpawn = 420;
+    nextSweep = 9;
+    sweepTipShown = false;
+    sweepsDodged = 0;
     nextDecor = 0;
     boosting = false;
     wasBoosting = false;
@@ -243,6 +247,61 @@
         objects.push({ kind: 'item', meter: k, type: METERS[k].item, x, y: -40, r: 17, vx: 0, t: Math.random() * 6 });
       }
     });
+  }
+
+  const SWEEP_W = 150;
+  const SWEEP_H = 26;
+  const SWEEP_VX = 420;
+  function spawnSweep() {
+    // 不論跑多快，都固定在「不加速就會撞上」的前 sweepWarn 秒出現警告，
+    // 玩家在警告後約 1.5～2 秒內開始加速就能搶先通過
+    const v = baseSpeed();
+    const T = level.sweepWarn;
+    const y0 = player.y - 4 - v * T;
+    const dir = Math.random() < 0.5 ? 1 : -1;      // 1 = 從左往右
+    const h = SWEEP_VX;
+    const x0 = player.x - dir * h * T;             // 瞄準主角目前的位置
+    objects.push({ kind: 'sweep', meter: 'health', x: x0, y: y0, w: SWEEP_W, hh: SWEEP_H, vx: dir * h, dir, t: 0 });
+    Sound.warn();
+    if (!sweepTipShown) {
+      sweepTipShown = true;
+      toast('臨時加班從側邊衝過來！往前傾或往上滑，加速衝過去！', 3400);
+    }
+  }
+
+  function updateSweep(o, mult) {
+    o.x += o.vx * o.dtLast;
+    if (o.hit || o.passed) return;
+    const px = player.x;
+    const py = player.y - 4;
+    const pr = player.r - 3;
+    const nx = clamp(px, o.x - o.w / 2, o.x + o.w / 2);
+    const ny = clamp(py, o.y - o.hh / 2, o.y + o.hh / 2);
+    if (player.invuln <= 0 && (px - nx) * (px - nx) + (py - ny) * (py - ny) < pr * pr) {
+      o.hit = true;
+      meters.health = Math.max(0, meters.health - 16);
+      meters.joy = Math.max(0, meters.joy - 16);
+      player.invuln = 1.0;
+      shake = 0.35;
+      flash = 0.3;
+      Sound.hit();
+      if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) { /* 忽略 */ } }
+      burst(px, py, '#f5b800', 14);
+      floaters.push({ text: '臨時加班 -健康 -快樂', x: clamp(px, 110, W - 110), y: py - 30, t: 0, color: '#e23d3d' });
+      if (level.hitLoss > 0 && score > 0) {
+        const loss = Math.min(score, level.hitLoss);
+        score -= loss;
+        floaters.push({ text: '財富 -' + Math.ceil(loss), x: clamp(px, 110, W - 110), y: py - 6, t: 0, color: '#e23d3d' });
+      }
+    } else if (o.y - o.hh / 2 > py + pr) {
+      // 主角已經通過這一排，閃過成功
+      o.passed = true;
+      sweepsDodged++;
+      const bonus = level.itemVal * 2 * mult;
+      score += bonus;
+      Sound.dodge();
+      floaters.push({ text: '閃過臨時加班！財富 +' + bonus, x: W / 2, y: py - 40, t: 0, color: '#e08a00', big: true });
+    }
   }
 
   function spawnDecor(y) {
@@ -483,12 +542,18 @@
       spawnRow();
       nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1) / level.density;
     }
+    nextSweep -= dt;
+    if (nextSweep <= 0) {
+      spawnSweep();
+      nextSweep = rand(8, 13) / level.density;
+    }
 
     // 物件移動與碰撞
     if (player.invuln > 0) player.invuln -= dt;
     for (const o of objects) {
       o.y += dy;
       o.t += dt;
+      if (o.kind === 'sweep') { o.dtLast = dt; updateSweep(o, mult); continue; }
       if (o.vx) {
         o.x += o.vx * dt;
         if (o.x < ROAD_L + o.r) { o.x = ROAD_L + o.r; o.vx = -o.vx; }
@@ -529,7 +594,8 @@
         }
       }
     }
-    objects = objects.filter((o) => !o.dead && o.y < H + 60);
+    objects = objects.filter((o) => !o.dead && o.y < H + 60 &&
+      !(o.kind === 'sweep' && (o.dir > 0 ? o.x - o.w / 2 > W + 20 : o.x + o.w / 2 < -20)));
 
     // 特效
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt + dy * 0.3; p.t += dt; }
@@ -604,6 +670,9 @@
   }
 
   const Draw = {
+    sweep(c, x, y, r) {
+      drawSweepBody(c, x, y, r * 2.8, r * 0.95, 0);
+    },
     apple(c, x, y, r) {
       c.fillStyle = '#e8453c';
       c.beginPath();
@@ -693,7 +762,102 @@
     }
   };
 
+  function drawSweepBody(c, cx, cy, w, h, t) {
+    // 黃黑相間的推車隊伍，中間掛著「臨時加班」牌子
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.18)';
+    roundRect(c, cx - w / 2 + 4, cy - h / 2 + 6, w, h, 8); c.fill();
+    roundRect(c, cx - w / 2, cy - h / 2, w, h, 8);
+    c.fillStyle = '#ffcc2e';
+    c.fill();
+    c.clip();
+    c.fillStyle = '#2b2d42';
+    for (let sx = -w; sx < w; sx += 22) {
+      c.beginPath();
+      c.moveTo(cx + sx, cy + h / 2);
+      c.lineTo(cx + sx + 11, cy + h / 2);
+      c.lineTo(cx + sx + 11 + h, cy - h / 2);
+      c.lineTo(cx + sx + h, cy - h / 2);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    // 輪子
+    c.fillStyle = '#2b2d42';
+    const step = w / 4;
+    for (let i = 0; i < 4; i++) {
+      const wx = cx - w / 2 + step * (i + 0.5);
+      c.beginPath(); c.arc(wx, cy - h / 2 - 1, 3.5, 0, Math.PI * 2); c.arc(wx, cy + h / 2 + 1, 3.5, 0, Math.PI * 2); c.fill();
+    }
+    // 牌子
+    const lw = Math.min(w * 0.6, 86);
+    c.fillStyle = '#e23d3d';
+    roundRect(c, cx - lw / 2, cy - h * 0.36, lw, h * 0.72, 6); c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = '900 ' + Math.round(h * 0.45) + 'px sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('臨時加班', cx, cy + 1);
+  }
+
+  function drawSweep(o) {
+    const left = o.x - o.w / 2;
+    const right = o.x + o.w / 2;
+    const offscreen = right < 0 || left > W;
+    const blink = Math.floor(o.t * 8) % 2 === 0;
+    if (!o.passed && !o.hit && (right < ROAD_L || left > ROAD_R)) {
+      // 還沒衝進跑道：整排畫紅色虛線警告
+      ctx.save();
+      ctx.globalAlpha = blink ? 0.75 : 0.35;
+      ctx.strokeStyle = '#e23d3d';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.moveTo(ROAD_L, o.y); ctx.lineTo(ROAD_R, o.y); ctx.stroke();
+      ctx.restore();
+    }
+    if (offscreen) return;
+    // 速度線
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const tail = o.dir > 0 ? left : right;
+    for (let i = -1; i <= 1; i++) {
+      const len = 18 + (Math.floor(o.t * 20 + i) % 3) * 6;
+      ctx.beginPath();
+      ctx.moveTo(tail - o.dir * 6, o.y + i * 9);
+      ctx.lineTo(tail - o.dir * (6 + len), o.y + i * 9);
+      ctx.stroke();
+    }
+    drawSweepBody(ctx, o.x, o.y, o.w, o.hh, o.t);
+  }
+
+  // 臨時加班還在畫面外時的「!」警告，畫在 HUD 之上、跑道內側，避開分數面板與右上角按鈕
+  function drawSweepWarnings() {
+    for (const o of objects) {
+      if (o.kind !== 'sweep' || o.passed || o.hit) continue;
+      if (!(o.x + o.w / 2 < 0 || o.x - o.w / 2 > W)) continue;
+      const blink = Math.floor(o.t * 8) % 2 === 0;
+      const ey = Math.max(o.y, 150);
+      const ex = o.dir > 0 ? ROAD_L + 24 : ROAD_R - 24;
+      ctx.fillStyle = blink ? '#e23d3d' : '#ff7a3d';
+      ctx.beginPath(); ctx.arc(ex, ey, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 24px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', ex, ey + 1);
+      const lx = o.dir > 0 ? ex + 26 : ex - 26;
+      ctx.textAlign = o.dir > 0 ? 'left' : 'right';
+      ctx.font = '900 15px sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeText('臨時加班衝過來！', lx, ey);
+      ctx.fillStyle = '#e23d3d';
+      ctx.fillText('臨時加班衝過來！', lx, ey);
+    }
+  }
+
   function drawObject(o) {
+    if (o.kind === 'sweep') { drawSweep(o); return; }
     const bob = Math.sin(o.t * 4) * 2.5;
     const color = METERS[o.meter].color;
     // 影子
@@ -1076,7 +1240,10 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') drawHUD();
+    if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') {
+      drawHUD();
+      if (state !== 'over') drawSweepWarnings();
+    }
 
     if (banner) {
       const t = banner.t;
@@ -1167,6 +1334,12 @@
   function drawIcons() {
     document.querySelectorAll('canvas.ico').forEach((cv) => {
       const k = cv.dataset.k;
+      if (k === 'sweep') {
+        cv.width = 160;
+        cv.height = 64;
+        drawSweepBody(cv.getContext('2d'), 78, 30, 148, 40, 0);
+        return;
+      }
       const size = 64;
       cv.width = size;
       cv.height = size;
