@@ -2,6 +2,10 @@
 
 HTML5 單機小遊戲（純 Canvas + Web Audio，無外部程式庫）。遊戲檔案都在 `game/` 資料夾，用瀏覽器開啟 `game/index.html` 就能玩。
 
+線上試玩（GitHub Pages）：https://chrislu-igs.github.io/running-life/
+
+> 手機的陀螺儀只能在 HTTPS 網頁上使用，用上面的網址在手機上測試才能體驗傾斜操作。
+
 ## 玩法
 - 一路往前跑，別讓「健康、工作、快樂」任何一條量表歸零，跑到 100 歲就是人生圓滿
 - 蘋果補健康、筆電補工作、愛心補快樂；熬夜扣健康、拖延扣工作、壓力扣快樂
