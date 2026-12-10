@@ -205,6 +205,8 @@
     if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pauseGame();
   });
   window.addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
+  function clearKeys() { keys.left = false; keys.right = false; keys.up = false; }
+  window.addEventListener('blur', clearKeys);
 
   // ================= 生成物件 =================
   function pickNeededMeter() {
@@ -334,6 +336,9 @@
   function pauseGame() {
     if (state !== 'play' && state !== 'count') return;
     state = 'paused';
+    shake = 0;
+    flash = 0;
+    clearKeys();
     show('scrPause', true);
     Sound.stopMusic();
   }
@@ -354,6 +359,8 @@
   function endGame(reasonKey) {
     state = 'over';
     banner = null;
+    shake = 0;
+    flash = 0;
     Sound.stopMusic();
     show('hudBtns', false);
     const win = reasonKey === 'win';
@@ -515,8 +522,9 @@
           burst(o.x, o.y, '#555', 12);
           floaters.push({ text: METERS[o.meter].obsName + ' -' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: '#e23d3d' });
           if (level.hitLoss > 0 && score > 0) {
-            score = Math.max(0, score - level.hitLoss);
-            floaters.push({ text: '財富 -' + level.hitLoss, x: o.x, y: o.y + 14, t: 0, color: '#e23d3d' });
+            const loss = Math.min(score, level.hitLoss);
+            score -= loss;
+            floaters.push({ text: '財富 -' + Math.ceil(loss), x: o.x, y: o.y + 14, t: 0, color: '#e23d3d' });
           }
         }
       }
