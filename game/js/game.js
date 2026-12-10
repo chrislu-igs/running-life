@@ -1,0 +1,1045 @@
+// 跑跑人生：主程式（純 HTML5 Canvas）
+(function () {
+  'use strict';
+
+  // ================= 工具 =================
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const hexToRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const rgb = (c) => 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 忽略 */ } }
+  };
+  const $ = (id) => document.getElementById(id);
+  const Sound = window.Sound;
+
+  // ================= 設定 =================
+  const W = 420;           // 邏輯寬度，畫面依此等比縮放
+  let H = 760;             // 邏輯高度依手機比例調整
+  const SIDE = 58;         // 路邊寬度
+  const ROAD_L = SIDE;
+  const ROAD_R = W - SIDE;
+  const PX_PER_M = 40;     // 40 像素 = 1 公尺
+  const M_PER_YEAR = 25;   // 每跑 25 公尺長 1 歲
+  const START_AGE = 18;
+  const END_AGE = 100;
+
+  const METERS = {
+    health: { name: '健康', color: '#3cb371', item: 'apple', obs: 'moon', obsName: '熬夜' },
+    work: { name: '工作', color: '#3b82f6', item: 'laptop', obs: 'snail', obsName: '拖延' },
+    joy: { name: '快樂', color: '#f06aa8', item: 'heart', obs: 'cloud', obsName: '壓力' }
+  };
+  const METER_KEYS = ['health', 'work', 'joy'];
+
+  const STAGES = [
+    { age: 18, name: '校園時光', side: '#8fd16a', side2: '#80c45c', road: '#e2825a', line: '#fff3e6', decor: ['tree', 'bush', 'bench', 'tree'] },
+    { age: 23, name: '職場新鮮人', side: '#dfe3e8', side2: '#d0d5dc', road: '#a3aebb', line: '#f3f6f9', decor: ['plant', 'desk', 'cooler', 'plant'] },
+    { age: 40, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
+    { age: 65, name: '樂活退休', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
+  ];
+
+  const END_TEXT = {
+    health: '身體撐不住了……別忘了好好睡覺、吃得健康！',
+    work: '工作停擺了……再加把勁，別讓拖延拖垮你！',
+    joy: '快樂見底了……記得留點時間給生活的樂趣！'
+  };
+
+  // ================= 畫布與縮放 =================
+  const canvas = $('game');
+  const ctx = canvas.getContext('2d');
+  const wrap = $('wrap');
+  let scale = 1;
+  let dpr = 1;
+
+  function resize() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    H = Math.round(clamp(W * vh / vw, 640, 940));
+    scale = Math.min(vw / W, vh / H);
+    const cw = Math.floor(W * scale);
+    const ch = Math.floor(H * scale);
+    wrap.style.width = cw + 'px';
+    wrap.style.height = ch + 'px';
+    document.documentElement.style.fontSize = (16 * scale) + 'px';
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    player.y = H - 140;
+    checkRotate();
+  }
+
+  // ================= 遊戲狀態 =================
+  let state = 'title'; // title | how | count | play | paused | over
+  const player = { x: W / 2, y: 600, vx: 0, r: 16, phase: 0, invuln: 0 };
+  let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
+  let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
+  let pickups, shake, banner, flash, curColors, playTime, scrollY;
+
+  function colorsOf(st) {
+    return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
+  }
+
+  function reset() {
+    meters = { health: 80, work: 80, joy: 80 };
+    distPx = 0;
+    score = 0;
+    stageIdx = 0;
+    objects = [];
+    particles = [];
+    floaters = [];
+    decor = [];
+    nextSpawn = 420;
+    nextDecor = 0;
+    boosting = false;
+    wasBoosting = false;
+    balanced = false;
+    pickups = 0;
+    shake = 0;
+    banner = null;
+    flash = 0;
+    playTime = 0;
+    scrollY = 0;
+    curColors = colorsOf(STAGES[0]);
+    player.x = W / 2;
+    player.vx = 0;
+    player.invuln = 0;
+    // 先鋪滿路邊裝飾
+    for (let y = -40; y < H + 40; y += 70) spawnDecor(y);
+    nextDecor = 70;
+  }
+
+  const age = () => START_AGE + distPx / PX_PER_M / M_PER_YEAR;
+  const baseSpeed = () => 280 + Math.min(age() - START_AGE, 82) * 3;
+
+  // ================= 操作：陀螺儀 =================
+  const gyro = { active: false, gamma: 0, beta: 0, baseBeta: null, last: 0, fwd: false };
+
+  function onOrientation(e) {
+    if (e.gamma === null || e.beta === null) return;
+    gyro.gamma = e.gamma;
+    gyro.beta = e.beta;
+    gyro.last = performance.now();
+    gyro.active = true;
+  }
+  window.addEventListener('deviceorientation', onOrientation);
+
+  function requestGyro() {
+    // iPhone 需要玩家授權（必須在點擊事件中呼叫）
+    const DOE = window.DeviceOrientationEvent;
+    if (DOE && typeof DOE.requestPermission === 'function') {
+      DOE.requestPermission().then((res) => {
+        if (res === 'granted') window.addEventListener('deviceorientation', onOrientation);
+      }).catch(() => { /* 玩家拒絕或不支援，改用觸控 */ });
+    }
+  }
+
+  function gyroLive() { return gyro.active && performance.now() - gyro.last < 1000; }
+
+  // ================= 操作：觸控／滑鼠拖曳 =================
+  const touch = { active: false, id: null, sx: 0, sy: 0, px: 0, tx: 0, boost: false };
+
+  function toLogical(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state !== 'play' && state !== 'count') return;
+    e.preventDefault();
+    const p = toLogical(e);
+    touch.active = true;
+    touch.id = e.pointerId;
+    touch.sx = p.x;
+    touch.sy = p.y;
+    touch.px = player.x;
+    touch.tx = player.x;
+    touch.boost = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touch.active || e.pointerId !== touch.id) return;
+    e.preventDefault();
+    const p = toLogical(e);
+    touch.tx = clamp(touch.px + (p.x - touch.sx) * 1.25, ROAD_L + player.r, ROAD_R - player.r);
+    const up = touch.sy - p.y;
+    if (up > 45) touch.boost = true;
+    else if (up < 25) touch.boost = false;
+  });
+  const endTouch = (e) => {
+    if (e.pointerId !== touch.id) return;
+    touch.active = false;
+    touch.boost = false;
+    touch.id = null;
+  };
+  canvas.addEventListener('pointerup', endTouch);
+  canvas.addEventListener('pointercancel', endTouch);
+
+  // ================= 操作：鍵盤（電腦加分項）=================
+  const keys = { left: false, right: false, up: false };
+  const keyMap = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up' };
+  window.addEventListener('keydown', (e) => {
+    if (keyMap[e.code]) { keys[keyMap[e.code]] = true; e.preventDefault(); }
+    if ((e.code === 'Escape' || e.code === 'KeyP') && state === 'play') pauseGame();
+  });
+  window.addEventListener('keyup', (e) => { if (keyMap[e.code]) keys[keyMap[e.code]] = false; });
+
+  // ================= 生成物件 =================
+  function pickNeededMeter() {
+    // 越低的量表，對應道具出現機率越高（讓玩家有機會靠技巧救回來）
+    let total = 0;
+    const w = METER_KEYS.map((k) => { const v = 1 + (100 - meters[k]) / 45; total += v; return v; });
+    let r = Math.random() * total;
+    for (let i = 0; i < 3; i++) { r -= w[i]; if (r <= 0) return METER_KEYS[i]; }
+    return METER_KEYS[2];
+  }
+
+  function spawnRow() {
+    const a = age();
+    const count = Math.random() < 0.3 + Math.min(0.35, (a - START_AGE) * 0.005) ? 2 : 1;
+    const xs = [];
+    for (let i = 0; i < count; i++) {
+      let x;
+      let tries = 0;
+      do { x = rand(ROAD_L + 26, ROAD_R - 26); tries++; } while (xs.some((o) => Math.abs(o - x) < 110) && tries < 20);
+      xs.push(x);
+    }
+    const obsChance = 0.4 + Math.min(0.2, (a - START_AGE) * 0.004);
+    let obsInRow = 0;
+    xs.forEach((x) => {
+      // 同一排最多一個障礙，保證一定有路可走
+      const isObs = obsInRow === 0 && Math.random() < obsChance;
+      if (isObs) {
+        obsInRow++;
+        const k = METER_KEYS[(Math.random() * 3) | 0];
+        const drift = a >= 40 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 40)) : 0;
+        objects.push({ kind: 'obs', meter: k, type: METERS[k].obs, x, y: -40, r: 18, vx: drift, t: Math.random() * 6 });
+      } else {
+        const k = pickNeededMeter();
+        objects.push({ kind: 'item', meter: k, type: METERS[k].item, x, y: -40, r: 17, vx: 0, t: Math.random() * 6 });
+      }
+    });
+  }
+
+  function spawnDecor(y) {
+    const st = STAGES[stageIdx];
+    const type = st.decor[(Math.random() * st.decor.length) | 0];
+    const left = Math.random() < 0.5;
+    const x = left ? rand(10, SIDE - 12) : rand(ROAD_R + 12, W - 10);
+    decor.push({ type, x, y, s: rand(0.85, 1.15), seed: Math.random(), left });
+  }
+
+  // ================= 流程 =================
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+  function toTitle() {
+    state = 'title';
+    reset();
+    show('scrTitle', true);
+    show('scrHow', false);
+    show('scrOver', false);
+    show('scrPause', false);
+    show('hudBtns', false);
+    const best = +store.get('runlife_best', 0);
+    $('titleBest').textContent = best > 0 ? '最高分：' + best : '';
+    Sound.stopMusic();
+  }
+
+  function startGame() {
+    Sound.init();
+    Sound.click();
+    reset();
+    show('scrTitle', false);
+    show('scrOver', false);
+    show('scrPause', false);
+    show('scrHow', false);
+    show('hudBtns', true);
+    touch.active = false;
+    touch.boost = false;
+    state = 'count';
+    countdown = 3;
+    lastCount = 4;
+    Sound.startMusic();
+  }
+
+  function pauseGame() {
+    if (state !== 'play' && state !== 'count') return;
+    state = 'paused';
+    show('scrPause', true);
+    Sound.stopMusic();
+  }
+
+  function resumeGame() {
+    Sound.init();
+    Sound.click();
+    show('scrPause', false);
+    touch.active = false;
+    touch.boost = false;
+    // 重新倒數，順便重新校正陀螺儀
+    state = 'count';
+    countdown = 3;
+    lastCount = 4;
+    Sound.startMusic();
+  }
+
+  function endGame(reasonKey) {
+    state = 'over';
+    banner = null;
+    Sound.stopMusic();
+    show('hudBtns', false);
+    const win = reasonKey === 'win';
+    if (win) Sound.win(); else Sound.over();
+    const final = Math.floor(score);
+    const best = +store.get('runlife_best', 0);
+    const isNew = final > best;
+    if (isNew) store.set('runlife_best', final);
+    $('overTitle').textContent = win ? '人生圓滿！' : '人生跑完了';
+    $('overReason').textContent = win
+      ? '你跑完了 100 年的人生，把健康、工作、快樂都顧好了！'
+      : END_TEXT[reasonKey];
+    $('overScore').textContent = final;
+    $('overAge').textContent = Math.floor(Math.min(age(), END_AGE)) + ' 歲';
+    $('overDist').textContent = Math.floor(distPx / PX_PER_M) + ' 公尺';
+    $('overPick').textContent = pickups + ' 個';
+    $('overBest').textContent = Math.max(final, best);
+    show('overNew', isNew && final > 0);
+    setTimeout(() => { if (state === 'over') show('scrOver', true); }, 700);
+  }
+
+  let toastTimer = null;
+  function toast(msg, ms) {
+    const el = $('toast');
+    el.textContent = msg;
+    show('toast', true);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => show('toast', false), ms || 2600);
+  }
+
+  // ================= 更新 =================
+  function scrollWorld(dy) {
+    scrollY += dy;
+    for (const d of decor) d.y += dy;
+    decor = decor.filter((d) => d.y < H + 80);
+    nextDecor -= dy;
+    while (nextDecor <= 0) { spawnDecor(-60 - nextDecor); nextDecor += rand(55, 90); }
+  }
+
+  function updateColors(dt) {
+    const target = colorsOf(STAGES[stageIdx]);
+    const t = Math.min(1, dt * 1.2);
+    for (const k in curColors) for (let i = 0; i < 3; i++) curColors[k][i] = lerp(curColors[k][i], target[k][i], t);
+  }
+
+  function updatePlayerAnim(dt, speed) {
+    player.phase += dt * speed * 0.035;
+  }
+
+  function update(dt) {
+    if (state === 'title' || state === 'how') {
+      scrollWorld(150 * dt);
+      updatePlayerAnim(dt, 150);
+      updateColors(dt);
+      return;
+    }
+    if (state === 'count') {
+      countdown -= dt;
+      const c = Math.ceil(countdown);
+      if (c !== lastCount && c > 0) { lastCount = c; Sound.count(false); }
+      // 倒數期間記錄玩家握手機的角度，當作「平放」基準
+      if (gyroLive()) gyro.baseBeta = gyro.beta;
+      updateControls(dt);
+      updatePlayerAnim(dt, 60);
+      if (countdown <= 0) {
+        Sound.count(true);
+        state = 'play';
+        if (playTime === 0) {
+          toast(gyroLive() ? '陀螺儀已啟用：左右傾斜移動，往前傾加速' : '手指左右拖曳移動，按著往上滑加速', 3200);
+        }
+      }
+      return;
+    }
+    if (state !== 'play') return;
+
+    playTime += dt;
+    updateControls(dt);
+
+    const speed = baseSpeed() * (boosting ? 1.5 : 1);
+    if (boosting && !wasBoosting) Sound.boost();
+    wasBoosting = boosting;
+
+    const dy = speed * dt;
+    distPx += dy;
+    scrollWorld(dy);
+    updatePlayerAnim(dt, speed);
+    updateColors(dt);
+
+    // 量表隨時間下降
+    const a = age();
+    const decay = (2.8 + (a - START_AGE) * 0.012) * dt;
+    for (const k of METER_KEYS) meters[k] = Math.max(0, meters[k] - decay);
+
+    // 人生平衡判定
+    const vals = METER_KEYS.map((k) => meters[k]);
+    const mn = Math.min.apply(null, vals);
+    const mx = Math.max.apply(null, vals);
+    const nowBalanced = mn >= 35 && mx - mn <= 20;
+    if (nowBalanced && !balanced) {
+      Sound.balance();
+      floaters.push({ text: '人生平衡 ×2', x: W / 2, y: player.y - 70, t: 0, color: '#e08a00', big: true });
+    }
+    balanced = nowBalanced;
+    const mult = balanced ? 2 : 1;
+    score += (dy / PX_PER_M) * mult;
+
+    // 階段切換
+    if (stageIdx < STAGES.length - 1 && a >= STAGES[stageIdx + 1].age) {
+      stageIdx++;
+      banner = { text: STAGES[stageIdx].name, sub: STAGES[stageIdx].age + ' 歲', t: 0 };
+      Sound.stage();
+    }
+
+    // 生成
+    nextSpawn -= dy;
+    if (nextSpawn <= 0) {
+      spawnRow();
+      nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1);
+    }
+
+    // 物件移動與碰撞
+    if (player.invuln > 0) player.invuln -= dt;
+    for (const o of objects) {
+      o.y += dy;
+      o.t += dt;
+      if (o.vx) {
+        o.x += o.vx * dt;
+        if (o.x < ROAD_L + o.r) { o.x = ROAD_L + o.r; o.vx = -o.vx; }
+        if (o.x > ROAD_R - o.r) { o.x = ROAD_R - o.r; o.vx = -o.vx; }
+      }
+      if (o.dead) continue;
+      const dx = o.x - player.x;
+      const dyy = o.y - (player.y - 4);
+      const d2 = dx * dx + dyy * dyy;
+      if (o.kind === 'item') {
+        const rr = o.r + player.r + 6;
+        if (d2 < rr * rr) {
+          o.dead = true;
+          meters[o.meter] = Math.min(100, meters[o.meter] + 22);
+          score += 10 * mult;
+          pickups++;
+          Sound.pick(o.type);
+          burst(o.x, o.y, METERS[o.meter].color, 10);
+          floaters.push({ text: '+' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: METERS[o.meter].color });
+        }
+      } else if (player.invuln <= 0) {
+        const rr = o.r + player.r - 6;
+        if (d2 < rr * rr) {
+          o.dead = true;
+          meters[o.meter] = Math.max(0, meters[o.meter] - 26);
+          player.invuln = 1.0;
+          shake = 0.3;
+          flash = 0.25;
+          Sound.hit();
+          if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) { /* 忽略 */ } }
+          burst(o.x, o.y, '#555', 12);
+          floaters.push({ text: METERS[o.meter].obsName + ' -' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: '#e23d3d' });
+        }
+      }
+    }
+    objects = objects.filter((o) => !o.dead && o.y < H + 60);
+
+    // 特效
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt + dy * 0.3; p.t += dt; }
+    particles = particles.filter((p) => p.t < p.life);
+    for (const f of floaters) { f.t += dt; f.y -= 50 * dt; }
+    floaters = floaters.filter((f) => f.t < 1.1);
+    if (banner) { banner.t += dt; if (banner.t > 2.2) banner = null; }
+    if (shake > 0) shake -= dt;
+    if (flash > 0) flash -= dt;
+
+    // 加速時的煙塵
+    if (boosting && Math.random() < 0.6) {
+      particles.push({ x: player.x + rand(-10, 10), y: player.y + 18, vx: rand(-30, 30), vy: rand(20, 60), t: 0, life: 0.4, color: 'rgba(255,255,255,0.7)', r: rand(3, 6) });
+    }
+
+    // 結束判定
+    for (const k of METER_KEYS) if (meters[k] <= 0) { endGame(k); return; }
+    if (a >= END_AGE) endGame('win');
+  }
+
+  function updateControls(dt) {
+    const maxV = 460;
+    const minX = ROAD_L + player.r;
+    const maxX = ROAD_R - player.r;
+    let boost = false;
+
+    if (touch.active) {
+      player.vx = clamp((touch.tx - player.x) * 14, -900, 900);
+      boost = touch.boost;
+    } else if (keys.left || keys.right) {
+      const target = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      player.vx = lerp(player.vx, target * maxV, Math.min(1, dt * 10));
+    } else if (gyroLive()) {
+      const g = gyro.gamma;
+      const dead = 2.5;
+      const t = Math.sign(g) * clamp((Math.abs(g) - dead) / 20, 0, 1);
+      player.vx = lerp(player.vx, t * maxV, Math.min(1, dt * 10));
+    } else {
+      player.vx = lerp(player.vx, 0, Math.min(1, dt * 8));
+    }
+    if (keys.up) boost = true;
+
+    // 往前傾：上緣遠離自己，beta 變小
+    if (gyroLive() && gyro.baseBeta !== null) {
+      const fwd = gyro.baseBeta - gyro.beta;
+      if (fwd > 12) gyro.fwd = true;
+      else if (fwd < 7) gyro.fwd = false;
+      if (gyro.fwd) boost = true;
+    }
+
+    player.x = clamp(player.x + player.vx * dt, minX, maxX);
+    boosting = state === 'play' && boost;
+  }
+
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = rand(60, 180);
+      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rand(0.35, 0.6), color, r: rand(2, 4.5) });
+    }
+  }
+
+  // ================= 繪圖：物件 =================
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  const Draw = {
+    apple(c, x, y, r) {
+      c.fillStyle = '#e8453c';
+      c.beginPath();
+      c.arc(x - r * 0.32, y + r * 0.08, r * 0.62, 0, Math.PI * 2);
+      c.arc(x + r * 0.32, y + r * 0.08, r * 0.62, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      c.beginPath(); c.ellipse(x - r * 0.4, y - r * 0.15, r * 0.15, r * 0.25, -0.4, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#6b4226'; c.lineWidth = r * 0.13; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y - r * 0.4); c.lineTo(x + r * 0.08, y - r * 0.82); c.stroke();
+      c.fillStyle = '#4caf50';
+      c.beginPath(); c.ellipse(x + r * 0.32, y - r * 0.72, r * 0.3, r * 0.14, -0.5, 0, Math.PI * 2); c.fill();
+    },
+    laptop(c, x, y, r) {
+      c.fillStyle = '#3d4451';
+      roundRect(c, x - r * 0.85, y - r * 0.75, r * 1.7, r * 1.1, r * 0.12); c.fill();
+      c.fillStyle = '#7cc4ff';
+      roundRect(c, x - r * 0.7, y - r * 0.62, r * 1.4, r * 0.84, r * 0.06); c.fill();
+      c.fillStyle = '#ffffff';
+      c.fillRect(x - r * 0.55, y - r * 0.48, r * 0.7, r * 0.1);
+      c.fillRect(x - r * 0.55, y - r * 0.3, r * 1.0, r * 0.1);
+      c.fillRect(x - r * 0.55, y - r * 0.12, r * 0.5, r * 0.1);
+      c.fillStyle = '#8a93a3';
+      roundRect(c, x - r * 1.0, y + r * 0.35, r * 2.0, r * 0.32, r * 0.12); c.fill();
+    },
+    heart(c, x, y, r) {
+      c.fillStyle = '#ff5fa2';
+      c.beginPath();
+      c.moveTo(x, y + r * 0.8);
+      c.bezierCurveTo(x - r * 1.3, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.4);
+      c.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.3, y - r * 0.1, x, y + r * 0.8);
+      c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.5)';
+      c.beginPath(); c.ellipse(x - r * 0.42, y - r * 0.35, r * 0.14, r * 0.22, -0.6, 0, Math.PI * 2); c.fill();
+    },
+    moon(c, x, y, r) {
+      c.fillStyle = '#2b2f5a';
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffd95a';
+      c.beginPath(); c.arc(x - r * 0.1, y + r * 0.05, r * 0.62, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#2b2f5a';
+      c.beginPath(); c.arc(x + r * 0.18, y - r * 0.12, r * 0.52, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff';
+      c.font = 'bold ' + (r * 0.55) + 'px sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('z', x + r * 0.42, y + r * 0.35);
+      c.font = 'bold ' + (r * 0.4) + 'px sans-serif';
+      c.fillText('z', x + r * 0.62, y + r * 0.05);
+    },
+    snail(c, x, y, r) {
+      c.fillStyle = '#b5d98a';
+      roundRect(c, x - r * 0.95, y + r * 0.2, r * 1.9, r * 0.5, r * 0.25); c.fill();
+      c.strokeStyle = '#b5d98a'; c.lineWidth = r * 0.12; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x + r * 0.7, y + r * 0.3); c.lineTo(x + r * 0.85, y - r * 0.2); c.stroke();
+      c.beginPath(); c.moveTo(x + r * 0.55, y + r * 0.3); c.lineTo(x + r * 0.55, y - r * 0.25); c.stroke();
+      c.fillStyle = '#8d5a34';
+      c.beginPath(); c.arc(x - r * 0.15, y - r * 0.05, r * 0.68, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#d9a066'; c.lineWidth = r * 0.12;
+      c.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const a = i * 0.42;
+        const rr = r * 0.52 * (1 - i / 30);
+        const px = x - r * 0.15 + Math.cos(a) * rr;
+        const py = y - r * 0.05 + Math.sin(a) * rr;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+    },
+    cloud(c, x, y, r) {
+      c.fillStyle = '#6b7280';
+      c.beginPath();
+      c.arc(x - r * 0.5, y, r * 0.5, 0, Math.PI * 2);
+      c.arc(x + r * 0.5, y, r * 0.5, 0, Math.PI * 2);
+      c.arc(x, y - r * 0.3, r * 0.6, 0, Math.PI * 2);
+      c.arc(x, y + r * 0.15, r * 0.5, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#ffd23f';
+      c.beginPath();
+      c.moveTo(x + r * 0.05, y + r * 0.05);
+      c.lineTo(x - r * 0.3, y + r * 0.6);
+      c.lineTo(x - r * 0.02, y + r * 0.55);
+      c.lineTo(x - r * 0.15, y + r * 1.0);
+      c.lineTo(x + r * 0.3, y + r * 0.35);
+      c.lineTo(x + r * 0.02, y + r * 0.4);
+      c.closePath();
+      c.fill();
+    }
+  };
+
+  function drawObject(o) {
+    const bob = Math.sin(o.t * 4) * 2.5;
+    const color = METERS[o.meter].color;
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r + 4, o.r * 0.8, 5, 0, 0, Math.PI * 2); ctx.fill();
+    if (o.kind === 'item') {
+      ctx.fillStyle = color + '40';
+      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 6 + Math.sin(o.t * 6) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      Draw[o.type](ctx, o.x, o.y + bob, o.r * 0.85);
+    } else {
+      Draw[o.type](ctx, o.x, o.y + bob, o.r * 1.05);
+      // 名稱標籤
+      const label = METERS[o.meter].obsName;
+      ctx.font = 'bold 12px sans-serif';
+      const tw = ctx.measureText(label).width + 10;
+      ctx.fillStyle = 'rgba(226,61,61,0.9)';
+      roundRect(ctx, o.x - tw / 2, o.y + o.r + 6, tw, 17, 8); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, o.x, o.y + o.r + 15);
+    }
+  }
+
+  // ================= 繪圖：路邊裝飾 =================
+  function drawDecor(d) {
+    const x = d.x;
+    const y = d.y;
+    const s = d.s;
+    const c = ctx;
+    switch (d.type) {
+      case 'tree':
+        c.fillStyle = 'rgba(0,0,0,0.15)';
+        c.beginPath(); c.ellipse(x + 4, y + 6, 18 * s, 14 * s, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#3f9a4a';
+        c.beginPath(); c.arc(x, y, 17 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#56b862';
+        c.beginPath(); c.arc(x - 4 * s, y - 4 * s, 11 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#7fd38a';
+        c.beginPath(); c.arc(x - 6 * s, y - 7 * s, 4 * s, 0, Math.PI * 2); c.fill();
+        break;
+      case 'bush':
+        c.fillStyle = '#4aa956';
+        c.beginPath();
+        c.arc(x - 7 * s, y, 8 * s, 0, Math.PI * 2);
+        c.arc(x + 7 * s, y, 8 * s, 0, Math.PI * 2);
+        c.arc(x, y - 5 * s, 9 * s, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#f7d046';
+        c.beginPath(); c.arc(x - 3, y - 4, 2, 0, Math.PI * 2); c.arc(x + 6, y + 1, 2, 0, Math.PI * 2); c.fill();
+        break;
+      case 'bench':
+        c.fillStyle = '#9b6a3e';
+        roundRect(c, x - 6 * s, y - 18 * s, 12 * s, 36 * s, 3); c.fill();
+        c.fillStyle = '#c38b55';
+        for (let i = -2; i <= 2; i++) c.fillRect(x - 6 * s, y + i * 7 * s - 1, 12 * s, 2.5);
+        break;
+      case 'plant':
+        c.fillStyle = '#c96f3b';
+        c.beginPath(); c.arc(x, y, 10 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#3f9a4a';
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3 + d.seed * 3;
+          c.beginPath(); c.ellipse(x + Math.cos(a) * 8 * s, y + Math.sin(a) * 8 * s, 7 * s, 3.5 * s, a, 0, Math.PI * 2); c.fill();
+        }
+        break;
+      case 'desk':
+        c.fillStyle = '#d8b98c';
+        roundRect(c, x - 16 * s, y - 22 * s, 32 * s, 44 * s, 4); c.fill();
+        c.fillStyle = '#2f3542';
+        c.fillRect(x - 3 * s, y - 12 * s, 6 * s, 20 * s);
+        c.fillStyle = '#ffffff';
+        c.fillRect(x + 5 * s, y + 8 * s, 8 * s, 10 * s);
+        break;
+      case 'cooler':
+        c.fillStyle = '#e9edf2';
+        roundRect(c, x - 10 * s, y - 10 * s, 20 * s, 20 * s, 4); c.fill();
+        c.fillStyle = '#6ec1ff';
+        c.beginPath(); c.arc(x, y, 7 * s, 0, Math.PI * 2); c.fill();
+        break;
+      case 'building': {
+        const w = 40;
+        const h = 60 * s;
+        const bx = d.left ? 4 : W - 4 - w;
+        c.fillStyle = 'rgba(0,0,0,0.2)';
+        c.fillRect(bx + 4, y - h / 2 + 6, w, h);
+        c.fillStyle = d.seed < 0.5 ? '#8f9bb0' : '#a99c8c';
+        c.fillRect(bx, y - h / 2, w, h);
+        c.fillStyle = 'rgba(255,255,255,0.25)';
+        c.fillRect(bx + 4, y - h / 2 + 4, w - 8, h - 8);
+        c.fillStyle = '#6b7385';
+        c.fillRect(bx + 8, y - 8, 10, 8);
+        c.fillRect(bx + 22, y + 6, 10, 8);
+        break;
+      }
+      case 'lamp':
+        c.fillStyle = 'rgba(255,230,140,0.35)';
+        c.beginPath(); c.arc(x, y, 16 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#3d4451';
+        c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffe58a';
+        c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+        break;
+      case 'flower': {
+        const cols = ['#ff7eb6', '#ffd23f', '#ffffff', '#b28dff'];
+        for (let i = 0; i < 4; i++) {
+          const fx = x + Math.cos(i * 1.7 + d.seed * 6) * 10;
+          const fy = y + Math.sin(i * 2.3 + d.seed * 6) * 10;
+          c.fillStyle = cols[(i + ((d.seed * 4) | 0)) % 4];
+          for (let p = 0; p < 5; p++) {
+            const a = p * Math.PI * 2 / 5;
+            c.beginPath(); c.arc(fx + Math.cos(a) * 3, fy + Math.sin(a) * 3, 2.4, 0, Math.PI * 2); c.fill();
+          }
+          c.fillStyle = '#f59e0b';
+          c.beginPath(); c.arc(fx, fy, 1.8, 0, Math.PI * 2); c.fill();
+        }
+        break;
+      }
+      case 'pond':
+        c.fillStyle = '#6cc4e8';
+        c.beginPath(); c.ellipse(x, y, 20 * s, 26 * s, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.4)';
+        c.beginPath(); c.ellipse(x - 5, y - 8, 6, 3, 0.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#5bb36a';
+        c.beginPath(); c.arc(x + 6, y + 8, 4, 0, Math.PI * 2); c.fill();
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ================= 繪圖：玩家 =================
+  function drawPlayer() {
+    const x = player.x;
+    const y = player.y;
+    if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
+    const a = (state === 'title' || state === 'how') ? 30 : age();
+    const hair = a < 45 ? '#3b2a20' : a < 65 ? '#7d6e62' : '#e2e2e2';
+    const shirt = '#ff7a3d';
+    const sw = Math.sin(player.phase);
+    const lean = clamp(player.vx / 1200, -0.35, 0.35);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // 影子
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(0, 22, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.rotate(lean);
+
+    // 腿（從背後看，左右腳交替）
+    ctx.fillStyle = '#34495e';
+    roundRect(ctx, -9, 6 + sw * 6, 7, 16, 3); ctx.fill();
+    roundRect(ctx, 2, 6 - sw * 6, 7, 16, 3); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, -10, 18 + sw * 6, 9, 6, 3); ctx.fill();
+    roundRect(ctx, 1, 18 - sw * 6, 9, 6, 3); ctx.fill();
+
+    // 手臂
+    ctx.fillStyle = '#f2c094';
+    roundRect(ctx, -19, -10 - sw * 6, 6, 16, 3); ctx.fill();
+    roundRect(ctx, 13, -10 + sw * 6, 6, 16, 3); ctx.fill();
+
+    // 身體
+    ctx.fillStyle = shirt;
+    roundRect(ctx, -14, -14, 28, 24, 8); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.floor(a)), 0, -1);
+
+    // 頭
+    ctx.fillStyle = '#f2c094';
+    ctx.beginPath(); ctx.arc(0, -22, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hair;
+    ctx.beginPath(); ctx.arc(0, -24, 11, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -22, 9.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.restore();
+
+    // 加速時的速度線
+    if (boosting) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const lx = x - 18 + i * 12;
+        const off = (scrollY * 0.8 + i * 23) % 30;
+        ctx.beginPath(); ctx.moveTo(lx, y + 26 + off); ctx.lineTo(lx, y + 44 + off); ctx.stroke();
+      }
+    }
+  }
+
+  // ================= 繪圖：場景 =================
+  function drawScene() {
+    const cc = curColors;
+    // 路邊條紋（產生前進感）
+    const band = 80;
+    const off = scrollY % (band * 2);
+    for (let y = -band * 2 + off; y < H; y += band) {
+      const even = Math.round((y - off) / band) % 2 === 0;
+      ctx.fillStyle = rgb(even ? cc.side : cc.side2);
+      ctx.fillRect(0, y, SIDE, band + 1);
+      ctx.fillRect(ROAD_R, y, SIDE, band + 1);
+    }
+    // 道路
+    ctx.fillStyle = rgb(cc.road);
+    ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H);
+    // 路緣
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.fillRect(ROAD_L, 0, 4, H);
+    ctx.fillRect(ROAD_R - 4, 0, 4, H);
+    // 車道虛線
+    ctx.fillStyle = rgb(cc.line);
+    const dash = 60;
+    const doff = scrollY % dash;
+    const laneW = (ROAD_R - ROAD_L) / 3;
+    for (let l = 1; l < 3; l++) {
+      const lx = ROAD_L + laneW * l - 2;
+      for (let y = -dash + doff; y < H; y += dash) ctx.fillRect(lx, y, 4, dash * 0.5);
+    }
+    for (const d of decor) drawDecor(d);
+  }
+
+  function drawBar(x, y, w, key) {
+    const m = METERS[key];
+    const v = meters[key];
+    const low = v < 25;
+    ctx.fillStyle = '#2b2d42';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(m.name, x, y + 7);
+    const bx = x + 34;
+    const bw = w - 34;
+    ctx.fillStyle = '#e4e6ee';
+    roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
+    if (v > 0) {
+      const blink = low && Math.floor(performance.now() / 180) % 2 === 0;
+      ctx.fillStyle = blink ? '#e23d3d' : m.color;
+      roundRect(ctx, bx, y, Math.max(14, bw * v / 100), 14, 7); ctx.fill();
+    }
+  }
+
+  function drawHUD() {
+    // 面板
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    roundRect(ctx, 8, 8, W - 16, 78, 14); ctx.fill();
+    const bw = 200;
+    drawBar(18, 16, bw, 'health');
+    drawBar(18, 38, bw, 'work');
+    drawBar(18, 60, bw, 'joy');
+
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#2b2d42';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('分數', W - 22, 26);
+    ctx.font = '900 24px sans-serif';
+    ctx.fillText(String(Math.floor(score)), W - 22, 50);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillStyle = '#ff7a3d';
+    ctx.fillText(Math.floor(age()) + ' 歲・' + STAGES[stageIdx].name, W - 22, 74);
+
+    // 人生平衡
+    if (balanced) {
+      const pulse = 1 + Math.sin(performance.now() / 150) * 0.05;
+      ctx.save();
+      ctx.translate(W / 2, 104);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = '#ffb020';
+      roundRect(ctx, -62, -13, 124, 26, 13); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 14px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('人生平衡 分數×2', 0, 1);
+      ctx.restore();
+    }
+
+    // 年齡進度條（底部）
+    const p = clamp((age() - START_AGE) / (END_AGE - START_AGE), 0, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    roundRect(ctx, 20, H - 16, W - 40, 6, 3); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, 20, H - 16, Math.max(6, (W - 40) * p), 6, 3); ctx.fill();
+  }
+
+  function render() {
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    ctx.save();
+    if (shake > 0) ctx.translate(rand(-5, 5) * shake * 3, rand(-5, 5) * shake * 3);
+    drawScene();
+
+    if (state !== 'title' && state !== 'how') {
+      for (const o of objects) drawObject(o);
+    }
+    for (const p of particles) {
+      ctx.globalAlpha = 1 - p.t / p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    drawPlayer();
+
+    for (const f of floaters) {
+      ctx.globalAlpha = clamp(1.1 - f.t, 0, 1);
+      ctx.font = (f.big ? '900 22px' : 'bold 15px') + ' sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    if (flash > 0) {
+      ctx.fillStyle = 'rgba(226,61,61,' + (flash * 1.2) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') drawHUD();
+
+    if (banner) {
+      const t = banner.t;
+      const alpha = t < 0.3 ? t / 0.3 : t > 1.8 ? (2.2 - t) / 0.4 : 1;
+      ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.fillStyle = 'rgba(43,45,66,0.8)';
+      roundRect(ctx, W / 2 - 120, H * 0.32 - 36, 240, 72, 16); ctx.fill();
+      ctx.fillStyle = '#ffd23f';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('人生新階段・' + banner.sub, W / 2, H * 0.32 - 14);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 26px sans-serif';
+      ctx.fillText(banner.text, W / 2, H * 0.32 + 14);
+      ctx.globalAlpha = 1;
+    }
+
+    if (state === 'count') {
+      const c = Math.ceil(countdown);
+      const fr = countdown - Math.floor(countdown);
+      ctx.save();
+      ctx.translate(W / 2, H * 0.42);
+      const sc = 1 + fr * 0.4;
+      ctx.scale(sc, sc);
+      ctx.font = '900 80px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeText(String(c), 0, 0);
+      ctx.fillStyle = '#ff7a3d';
+      ctx.fillText(String(c), 0, 0);
+      ctx.restore();
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(43,45,66,0.8)';
+      const tip = '用平常握手機的角度拿好，準備出發！';
+      ctx.strokeText(tip, W / 2, H * 0.42 + 70);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(tip, W / 2, H * 0.42 + 70);
+    }
+  }
+
+  // ================= 主迴圈 =================
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ================= 介面按鈕 =================
+  function bindTap(id, fn) { $(id).addEventListener('click', (e) => { e.preventDefault(); fn(); }); }
+
+  bindTap('btnStart', () => { requestGyro(); startGame(); });
+  bindTap('btnRetry', () => { requestGyro(); startGame(); });
+  bindTap('btnHow', () => { Sound.init(); Sound.click(); state = 'how'; show('scrTitle', false); show('scrHow', true); });
+  bindTap('btnHowBack', () => { Sound.click(); state = 'title'; show('scrHow', false); show('scrTitle', true); });
+  bindTap('btnHome', () => { Sound.click(); toTitle(); });
+  bindTap('btnQuit', () => { Sound.click(); toTitle(); });
+  bindTap('btnPause', () => { Sound.click(); pauseGame(); });
+  bindTap('btnResume', () => { resumeGame(); });
+
+  const muteBtn = $('btnMute');
+  function syncMute() { muteBtn.classList.toggle('muted', Sound.muted); }
+  bindTap('btnMute', () => { Sound.init(); Sound.setMuted(!Sound.muted); syncMute(); });
+  syncMute();
+
+  // 切到背景自動暫停
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
+  // 防止 iOS 雙指縮放
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+  // 橫式提醒
+  function checkRotate() {
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const landscape = window.innerWidth > window.innerHeight;
+    const need = coarse && landscape;
+    show('scrRotate', need);
+    if (need) pauseGame();
+  }
+
+  // 玩法說明的小圖示
+  function drawIcons() {
+    document.querySelectorAll('canvas.ico').forEach((cv) => {
+      const k = cv.dataset.k;
+      const size = 64;
+      cv.width = size;
+      cv.height = size;
+      const c = cv.getContext('2d');
+      Draw[k](c, size / 2, size / 2 + 2, 22);
+    });
+  }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+
+  resize();
+  drawIcons();
+  toTitle();
+  requestAnimationFrame(frame);
+})();

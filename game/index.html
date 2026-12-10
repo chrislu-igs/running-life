@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b2d42">
+<title>跑跑人生</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <!-- 遊戲中右上角按鈕 -->
+  <div id="hudBtns" class="hidden">
+    <button id="btnPause" class="icon-btn" aria-label="暫停">
+      <svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+    </button>
+    <button id="btnMute" class="icon-btn" aria-label="靜音">
+      <svg class="snd-on" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg class="snd-off" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l6 6M22 9l-6 6" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <!-- 開始畫面 -->
+  <div id="scrTitle" class="screen">
+    <div class="logo">跑跑人生</div>
+    <div class="subtitle">在忙碌的人生路上，<br>找到健康、工作、快樂的平衡</div>
+    <div class="menu">
+      <button id="btnStart" class="btn">開始遊戲</button>
+      <button id="btnHow" class="btn secondary">玩法說明</button>
+    </div>
+    <div class="best" id="titleBest"></div>
+  </div>
+
+  <!-- 玩法說明 -->
+  <div id="scrHow" class="screen hidden">
+    <div class="card how">
+      <h2>玩法說明</h2>
+      <p class="goal">一路往前跑，別讓<b class="c-h">健康</b>、<b class="c-w">工作</b>、<b class="c-j">快樂</b>任何一條量表歸零，跑到 <b>100 歲</b>就是人生圓滿！</p>
+      <div class="how-grid">
+        <div class="how-row"><canvas class="ico" data-k="apple"></canvas><span>蘋果：補<b class="c-h">健康</b></span><canvas class="ico" data-k="moon"></canvas><span>熬夜：扣<b class="c-h">健康</b></span></div>
+        <div class="how-row"><canvas class="ico" data-k="laptop"></canvas><span>筆電：補<b class="c-w">工作</b></span><canvas class="ico" data-k="snail"></canvas><span>拖延：扣<b class="c-w">工作</b></span></div>
+        <div class="how-row"><canvas class="ico" data-k="heart"></canvas><span>愛心：補<b class="c-j">快樂</b></span><canvas class="ico" data-k="cloud"></canvas><span>壓力：扣<b class="c-j">快樂</b></span></div>
+      </div>
+      <p class="tip">三條量表都在 35 以上、而且差距不到 20 時，會進入<b class="c-b">人生平衡</b>，得分 ×2！</p>
+      <ul class="ctrl">
+        <li><b>手機傾斜</b>：左右傾斜移動，往前傾加速</li>
+        <li><b>手指拖曳</b>：左右拖曳移動，按著往上滑加速</li>
+        <li><b>電腦</b>：滑鼠拖曳，或方向鍵 ← → 移動、↑ 加速</li>
+      </ul>
+      <p class="tip small">加速會跑得更遠、得分更多，但障礙也來得更快！</p>
+      <button id="btnHowBack" class="btn">知道了</button>
+    </div>
+  </div>
+
+  <!-- 暫停 -->
+  <div id="scrPause" class="screen hidden">
+    <div class="card">
+      <h2>暫停中</h2>
+      <p class="tip">休息一下，準備好再出發！</p>
+      <button id="btnResume" class="btn">繼續</button>
+      <button id="btnQuit" class="btn secondary">回主畫面</button>
+    </div>
+  </div>
+
+  <!-- 結束畫面 -->
+  <div id="scrOver" class="screen hidden">
+    <div class="card">
+      <h2 id="overTitle">人生跑完了</h2>
+      <p id="overReason" class="tip"></p>
+      <div class="score-big"><span>分數</span><b id="overScore">0</b></div>
+      <div class="stats">
+        <div><span>跑到</span><b id="overAge">18 歲</b></div>
+        <div><span>里程</span><b id="overDist">0 公尺</b></div>
+        <div><span>收集道具</span><b id="overPick">0 個</b></div>
+        <div><span>最高分</span><b id="overBest">0</b></div>
+      </div>
+      <div id="overNew" class="new-best hidden">新紀錄！</div>
+      <button id="btnRetry" class="btn">再玩一次</button>
+      <button id="btnHome" class="btn secondary">回主畫面</button>
+    </div>
+  </div>
+
+  <!-- 請轉直式 -->
+  <div id="scrRotate" class="screen hidden">
+    <div class="card"><h2>請把手機轉成直式</h2><p class="tip">跑跑人生使用直式畫面遊玩</p></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="js/sound.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
