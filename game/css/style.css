@@ -47,7 +47,8 @@ canvas#game { display: block; touch-action: none; }
 #scrPause, #scrOver, #scrRotate, #scrHow { background: rgba(43, 45, 66, .45); }
 
 .logo {
-  font-size: 3.4rem;
+  font-size: 3rem;
+  line-height: 1.1;
   font-weight: 900;
   letter-spacing: .25rem;
   color: #ff7a3d;
@@ -70,6 +71,63 @@ canvas#game { display: block; touch-action: none; }
 }
 
 .menu { display: flex; flex-direction: column; align-items: center; gap: .9rem; width: 100%; margin-top: .5rem; }
+
+.hero-img {
+  display: block;
+  width: 100%;
+  max-width: 21rem;
+  max-height: 17rem;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 1.25rem;
+  border: .25rem solid #fff;
+  box-shadow: 0 .4rem 1.2rem rgba(0, 0, 0, .3);
+}
+
+.levels { gap: .6rem; }
+.level-list { display: flex; flex-direction: column; gap: .5rem; width: 100%; }
+.level-btn {
+  font: inherit;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .15rem .5rem;
+  width: 100%;
+  text-align: left;
+  border: .18rem solid var(--lv, #ff7a3d);
+  border-radius: .9rem;
+  background: #fff;
+  padding: .5rem .75rem;
+  cursor: pointer;
+  box-shadow: 0 .2rem 0 var(--lv, #ff7a3d);
+  touch-action: manipulation;
+  color: #2b2d42;
+}
+.level-btn:active { transform: translateY(.15rem); box-shadow: 0 .05rem 0 var(--lv, #ff7a3d); }
+.level-btn .lv-name { font-size: 1.15rem; font-weight: 900; }
+.level-btn .lv-stars { font-size: .95rem; color: var(--lv, #ff7a3d); letter-spacing: .05rem; text-align: right; }
+.level-btn .lv-rule { grid-column: 1 / -1; font-size: .78rem; color: #555; line-height: 1.45; }
+.level-btn .lv-loss { color: #e23d3d; font-weight: 700; }
+.level-btn .lv-best { grid-column: 1 / -1; font-size: .78rem; font-weight: 700; color: #e08a00; }
+
+.over { gap: .55rem; }
+.face {
+  width: 4.6rem;
+  height: 4.6rem;
+  border-radius: 50%;
+  border: .22rem solid #ff7a3d;
+  background: #fff;
+  margin-bottom: -.2rem;
+}
+.level-tag {
+  font-size: .85rem;
+  font-weight: 800;
+  color: #fff;
+  background: var(--lv, #ff7a3d);
+  padding: .15rem .8rem;
+  border-radius: 999px;
+}
+.level-tag:empty { display: none; }
 
 .best {
   font-size: .95rem;
