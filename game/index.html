@@ -26,6 +26,9 @@
 
   <!-- 開始畫面 -->
   <div id="scrTitle" class="screen">
+    <div class="title-petals" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
     <h1 class="logo" aria-label="跑跑人生">
       <svg class="logo-svg" viewBox="0 0 420 144" role="img" aria-hidden="true">
         <defs>
@@ -117,7 +120,16 @@
         </g>
       </svg>
     </h1>
-    <img class="hero-img" src="img/hero.jpg" alt="跑跑人生主角">
+    <div class="hero-stage">
+      <div class="hero-frame">
+        <div class="hero-glow"></div>
+        <img class="hero-char" src="img/hero_cutout.png" alt="跑跑人生主角">
+      </div>
+      <img class="charm c-cat" src="img/item_cat.png" alt="" aria-hidden="true">
+      <img class="charm c-sun" src="img/item_sunflower.png" alt="" aria-hidden="true">
+      <img class="charm c-tea" src="img/item_tea.png" alt="" aria-hidden="true">
+      <img class="charm c-heart" src="img/item_heart.png" alt="" aria-hidden="true">
+    </div>
     <div class="subtitle">從 18 歲跑到 70 歲，平衡健康、工作、快樂</div>
     <div class="menu">
       <button id="btnStart" class="btn">開始遊戲</button>

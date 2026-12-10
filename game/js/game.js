@@ -929,56 +929,118 @@
       c.beginPath(); c.arc(x, y, r * 0.42, 0, Math.PI * 2); c.fill();
     },
     moon(c, x, y, r) {
-      c.fillStyle = '#383d6e';
-      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffe066';
-      c.beginPath(); c.arc(x - r * 0.1, y + r * 0.05, r * 0.62, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#383d6e';
-      c.beginPath(); c.arc(x + r * 0.18, y - r * 0.12, r * 0.52, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffffff';
-      c.font = 'bold ' + (r * 0.55) + 'px sans-serif';
+      // 柔和繪本水彩風「熬夜」：靛紫夜空圓章 + 睡眼惺忪的奶油彎月
+      const bg = c.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r);
+      bg.addColorStop(0, '#5a5f99');
+      bg.addColorStop(1, '#363a6b');
+      c.fillStyle = bg;
+      c.strokeStyle = '#6b4836';
+      c.lineWidth = Math.max(1.8, r * 0.1);
+      c.beginPath(); c.arc(x, y, r * 0.96, 0, Math.PI * 2); c.fill(); c.stroke();
+      // 奶油彎月
+      c.save();
+      c.beginPath(); c.arc(x, y, r * 0.92, 0, Math.PI * 2); c.clip();
+      const mg = c.createRadialGradient(x - r * 0.25, y - r * 0.1, r * 0.08, x - r * 0.1, y + r * 0.05, r * 0.65);
+      mg.addColorStop(0, '#fff4a8');
+      mg.addColorStop(1, '#f7c948');
+      c.fillStyle = mg;
+      c.beginPath(); c.arc(x - r * 0.12, y + r * 0.04, r * 0.6, 0, Math.PI * 2); c.fill();
+      c.fillStyle = bg;
+      c.beginPath(); c.arc(x + r * 0.18, y - r * 0.12, r * 0.48, 0, Math.PI * 2); c.fill();
+      c.restore();
+      // 可愛想睡小臉（彎月左下角）
+      c.strokeStyle = '#6b4836'; c.lineWidth = Math.max(1.2, r * 0.07); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x - r * 0.45, y + r * 0.14); c.lineTo(x - r * 0.28, y + r * 0.16); c.stroke();
+      c.fillStyle = 'rgba(255, 145, 164, 0.65)';
+      c.beginPath(); c.arc(x - r * 0.36, y + r * 0.28, r * 0.1, 0, Math.PI * 2); c.fill();
+      // Z z
+      c.fillStyle = '#fff9d6';
+      c.font = 'bold ' + (r * 0.52) + 'px sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText('z', x + r * 0.42, y + r * 0.35);
-      c.font = 'bold ' + (r * 0.4) + 'px sans-serif';
-      c.fillText('z', x + r * 0.62, y + r * 0.05);
+      c.fillText('z', x + r * 0.38, y + r * 0.36);
+      c.font = 'bold ' + (r * 0.38) + 'px sans-serif';
+      c.fillText('z', x + r * 0.58, y + r * 0.06);
     },
     snail(c, x, y, r) {
-      c.fillStyle = '#b5d98a';
-      roundRect(c, x - r * 0.95, y + r * 0.2, r * 1.9, r * 0.5, r * 0.25); c.fill();
-      c.strokeStyle = '#b5d98a'; c.lineWidth = r * 0.12; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(x + r * 0.7, y + r * 0.3); c.lineTo(x + r * 0.85, y - r * 0.2); c.stroke();
-      c.beginPath(); c.moveTo(x + r * 0.55, y + r * 0.3); c.lineTo(x + r * 0.55, y - r * 0.25); c.stroke();
-      c.fillStyle = '#8d5a34';
-      c.beginPath(); c.arc(x - r * 0.15, y - r * 0.05, r * 0.68, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#d9a066'; c.lineWidth = r * 0.12;
+      // 柔和繪本水彩風「拖延」：粉綠胖蝸牛 + 焦糖螺紋殼 + 軟萌呆臉
+      const ink = '#6b4836';
+      const lw = Math.max(1.6, r * 0.09);
+      c.strokeStyle = ink; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
+      // 觸角
+      c.beginPath(); c.moveTo(x + r * 0.58, y + r * 0.22); c.lineTo(x + r * 0.52, y - r * 0.24); c.stroke();
+      c.beginPath(); c.moveTo(x + r * 0.76, y + r * 0.24); c.lineTo(x + r * 0.88, y - r * 0.18); c.stroke();
+      c.fillStyle = '#cde8a2';
+      c.beginPath(); c.arc(x + r * 0.52, y - r * 0.26, r * 0.12, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.arc(x + r * 0.88, y - r * 0.2, r * 0.12, 0, Math.PI * 2); c.fill(); c.stroke();
+      // 胖軟身體
+      const bodyG = c.createLinearGradient(x, y + r * 0.1, x, y + r * 0.72);
+      bodyG.addColorStop(0, '#dcf0b8');
+      bodyG.addColorStop(1, '#a8cf76');
+      c.fillStyle = bodyG;
+      roundRect(c, x - r * 0.92, y + r * 0.16, r * 1.88, r * 0.54, r * 0.27); c.fill(); c.stroke();
+      // 焦糖水彩外殼
+      const shG = c.createRadialGradient(x - r * 0.35, y - r * 0.28, r * 0.1, x - r * 0.15, y - r * 0.06, r * 0.72);
+      shG.addColorStop(0, '#e3a872');
+      shG.addColorStop(1, '#9c6238');
+      c.fillStyle = shG;
+      c.beginPath(); c.arc(x - r * 0.16, y - r * 0.06, r * 0.66, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = '#f5d2a4'; c.lineWidth = Math.max(1.4, r * 0.1);
       c.beginPath();
-      for (let i = 0; i < 28; i++) {
-        const a = i * 0.42;
-        const rr = r * 0.52 * (1 - i / 30);
-        const px = x - r * 0.15 + Math.cos(a) * rr;
-        const py = y - r * 0.05 + Math.sin(a) * rr;
+      for (let i = 0; i < 24; i++) {
+        const a = i * 0.44;
+        const rr = r * 0.48 * (1 - i / 26);
+        const px = x - r * 0.16 + Math.cos(a) * rr;
+        const py = y - r * 0.06 + Math.sin(a) * rr;
         if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
       }
       c.stroke();
+      // 小臉與腮紅
+      c.fillStyle = ink;
+      c.beginPath(); c.arc(x + r * 0.68, y + r * 0.38, r * 0.075, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255, 145, 164, 0.68)';
+      c.beginPath(); c.arc(x + r * 0.58, y + r * 0.5, r * 0.1, 0, Math.PI * 2); c.fill();
     },
     cloud(c, x, y, r) {
-      c.fillStyle = '#737b8c';
+      // 柔和繪本水彩風「壓力」：薰衣草灰蓬鬆氣嘟嘟烏雲 + 暖黃閃電
+      const ink = '#6b4836';
+      const lw = Math.max(1.7, r * 0.09);
+      const cg = c.createLinearGradient(x, y - r * 0.9, x, y + r * 0.6);
+      cg.addColorStop(0, '#b3b9cc');
+      cg.addColorStop(1, '#798199');
+      // 蓬鬆雲朵外框（先畫稍大暖棕底再蓋上雲體，避免內部線條重疊）
+      const drawPuffs = (pad) => {
+        c.beginPath();
+        c.arc(x - r * 0.48, y + r * 0.02, r * 0.48 + pad, 0, Math.PI * 2);
+        c.arc(x + r * 0.48, y + r * 0.02, r * 0.48 + pad, 0, Math.PI * 2);
+        c.arc(x, y - r * 0.28, r * 0.58 + pad, 0, Math.PI * 2);
+        c.arc(x, y + r * 0.14, r * 0.48 + pad, 0, Math.PI * 2);
+        c.fill();
+      };
+      c.fillStyle = ink; drawPuffs(lw * 0.95);
+      c.fillStyle = cg; drawPuffs(0);
+      // 柔和頂部高光
+      c.fillStyle = 'rgba(255,255,255,0.28)';
+      c.beginPath(); c.ellipse(x - r * 0.18, y - r * 0.48, r * 0.24, r * 0.14, -0.3, 0, Math.PI * 2); c.fill();
+      // 氣嘟嘟小臉
+      c.fillStyle = '#4a3830';
+      c.beginPath(); c.arc(x - r * 0.25, y - r * 0.05, r * 0.08, 0, Math.PI * 2); c.arc(x + r * 0.25, y - r * 0.05, r * 0.08, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#4a3830'; c.lineWidth = Math.max(1.2, r * 0.075); c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x - r * 0.36, y - r * 0.2); c.lineTo(x - r * 0.16, y - r * 0.14); c.stroke();
+      c.beginPath(); c.moveTo(x + r * 0.36, y - r * 0.2); c.lineTo(x + r * 0.16, y - r * 0.14); c.stroke();
+      c.fillStyle = 'rgba(255, 145, 164, 0.55)';
+      c.beginPath(); c.arc(x - r * 0.4, y + r * 0.08, r * 0.09, 0, Math.PI * 2); c.arc(x + r * 0.4, y + r * 0.08, r * 0.09, 0, Math.PI * 2); c.fill();
+      // 閃電
+      c.fillStyle = '#ffe052';
+      c.strokeStyle = ink; c.lineWidth = Math.max(1.4, r * 0.075); c.lineJoin = 'round';
       c.beginPath();
-      c.arc(x - r * 0.5, y, r * 0.5, 0, Math.PI * 2);
-      c.arc(x + r * 0.5, y, r * 0.5, 0, Math.PI * 2);
-      c.arc(x, y - r * 0.3, r * 0.6, 0, Math.PI * 2);
-      c.arc(x, y + r * 0.15, r * 0.5, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = '#ffd23f';
-      c.beginPath();
-      c.moveTo(x + r * 0.05, y + r * 0.05);
-      c.lineTo(x - r * 0.3, y + r * 0.6);
-      c.lineTo(x - r * 0.02, y + r * 0.55);
-      c.lineTo(x - r * 0.15, y + r * 1.0);
-      c.lineTo(x + r * 0.3, y + r * 0.35);
-      c.lineTo(x + r * 0.02, y + r * 0.4);
+      c.moveTo(x + r * 0.06, y + r * 0.12);
+      c.lineTo(x - r * 0.26, y + r * 0.58);
+      c.lineTo(x - r * 0.02, y + r * 0.54);
+      c.lineTo(x - r * 0.14, y + r * 0.98);
+      c.lineTo(x + r * 0.28, y + r * 0.4);
+      c.lineTo(x + r * 0.04, y + r * 0.44);
       c.closePath();
-      c.fill();
+      c.fill(); c.stroke();
     }
   };
 
@@ -1306,137 +1368,238 @@
     const y = player.y;
     if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
     const a = (state === 'title' || state === 'how' || state === 'level') ? 30 : age();
-    // 主角造型參考插畫：棕色刺蝟頭、白 T（藍色領口與袖口、橘色斜線）、深色短褲橘色側線、紅色跑鞋
-    const hair = a < 40 ? '#865227' : a < 55 ? '#8c7b6b' : '#e4e4e4';
-    const hairHi = a < 40 ? '#b47a45' : a < 55 ? '#b2a393' : '#ffffff';
-    const blue = '#2f6fd6';
-    const orange = '#f39c34';
-    const skin = '#f5c9a0';
+
+    // 繪本水彩風配色（暖棕描邊 #6b4836，與所有療癒道具風格完全一致）
+    const ink = '#6b4836';
+    const hairTop = a < 40 ? '#c48046' : a < 55 ? '#b3a192' : '#f7f4ef';
+    const hairBot = a < 40 ? '#7f471e' : a < 55 ? '#7c6b5d' : '#cbc5be';
+    const hairHi = a < 40 ? '#f0ba7d' : a < 55 ? '#ded3c8' : '#ffffff';
+    const blue = '#4589f5';
+    const orange = '#ff9636';
     const sw = Math.sin(player.phase);
-    const lean = clamp(player.vx / 1200, -0.35, 0.35);
+    const bounce = -Math.abs(sw) * 3.6;
+    const sq = Math.cos(player.phase * 2) * 0.04;
+    const lean = clamp(player.vx / 1150, -0.32, 0.32);
 
     ctx.save();
     ctx.translate(x, y);
 
-    // 人生平衡時的暖金療癒光環
+    // 柔和奶油貼紙光暈（讓主角像療癒繪本貼紙般立體柔和）
+    const aura = ctx.createRadialGradient(0, -4, 6, 0, -4, 34);
+    aura.addColorStop(0, 'rgba(255, 252, 240, 0.42)');
+    aura.addColorStop(1, 'rgba(255, 252, 240, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, -4, 34, 0, Math.PI * 2); ctx.fill();
+
+    // 人生平衡時的暖金療癒光環與微光星點
     if (balanced && state === 'play') {
-      const p = 1 + Math.sin(performance.now() / 160) * 0.08;
-      const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 38 * p);
-      halo.addColorStop(0, 'rgba(255, 240, 150, 0.45)');
-      halo.addColorStop(0.65, 'rgba(255, 196, 100, 0.22)');
-      halo.addColorStop(1, 'rgba(255, 196, 100, 0)');
+      const now = performance.now();
+      const p = 1 + Math.sin(now / 160) * 0.08;
+      const halo = ctx.createRadialGradient(0, -2, 10, 0, -2, 44 * p);
+      halo.addColorStop(0, 'rgba(255, 244, 168, 0.5)');
+      halo.addColorStop(0.65, 'rgba(255, 200, 110, 0.24)');
+      halo.addColorStop(1, 'rgba(255, 200, 110, 0)');
       ctx.fillStyle = halo;
-      ctx.beginPath(); ctx.arc(0, 0, 38 * p, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -2, 44 * p, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff3a6';
+      for (let i = 0; i < 3; i++) {
+        const ang = now / 700 + i * (Math.PI * 2 / 3);
+        drawMiniStar(ctx, Math.cos(ang) * 30, -4 + Math.sin(ang) * 20, 3.6);
+      }
     }
 
-    // 影子
-    ctx.fillStyle = 'rgba(75, 50, 38, 0.2)';
-    ctx.beginPath(); ctx.ellipse(0, 24, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+    // 柔和落地影子（隨跳動縮放）
+    const shScale = 1 - Math.abs(sw) * 0.14;
+    ctx.fillStyle = 'rgba(85, 55, 40, 0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 26, 20 * shScale, 7 * shScale, 0, 0, Math.PI * 2); ctx.fill();
 
+    // Q 版療癒比例 + 活潑彈跳與擠壓伸展
+    ctx.translate(0, bounce);
     ctx.rotate(lean);
+    ctx.scale((1 + sq) * 1.12, (1 - sq) * 1.12);
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // 腿與紅色跑鞋（從背後看，左右腳交替）
-    const legs = [[-9, sw], [2, -sw]];
+    const skinG = ctx.createLinearGradient(0, -32, 0, 22);
+    skinG.addColorStop(0, '#ffe3c4');
+    skinG.addColorStop(1, '#f3bf90');
+
+    // 1. 圓潤雙腿與暖紅慢跑鞋（含暖棕描邊與奶油鞋底）
+    const legs = [[-10, sw], [2.5, -sw]];
     for (const [lx, k] of legs) {
-      ctx.fillStyle = skin;
-      roundRect(ctx, lx, 8 + k * 6, 7, 14, 3); ctx.fill();
-      ctx.fillStyle = '#e0483e';
-      roundRect(ctx, lx - 1, 18 + k * 6, 9, 8, 3); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(lx - 1, 23 + k * 6, 9, 2);
+      const ly = k * 5.8;
+      // 小腿
+      ctx.fillStyle = skinG;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.9;
+      roundRect(ctx, lx, 6 + ly, 7.5, 13, 3.6); ctx.fill(); ctx.stroke();
+      // 胖胖紅跑鞋
+      const shoeG = ctx.createLinearGradient(lx, 15 + ly, lx, 25 + ly);
+      shoeG.addColorStop(0, '#ff7866');
+      shoeG.addColorStop(1, '#de4b3e');
+      ctx.fillStyle = shoeG;
+      roundRect(ctx, lx - 1.5, 15.5 + ly, 10.5, 8.8, 4.2); ctx.fill(); ctx.stroke();
+      // 奶油鞋底亮條
+      ctx.fillStyle = '#fff9f0';
+      roundRect(ctx, lx - 0.5, 21.3 + ly, 8.5, 2.3, 1.1); ctx.fill();
     }
 
-    // 深色短褲（側邊橘線）
-    ctx.fillStyle = '#2d3140';
-    roundRect(ctx, -13, 1, 26, 12, 4); ctx.fill();
+    // 2. 圓潤深藍運動短褲（側邊暖橘條紋）
+    const shortG = ctx.createLinearGradient(0, -1, 0, 13);
+    shortG.addColorStop(0, '#4e597a');
+    shortG.addColorStop(1, '#343c54');
+    ctx.fillStyle = shortG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    roundRect(ctx, -13.5, 0, 27, 12.5, 5.5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = orange;
-    ctx.fillRect(-13, 3, 2, 9);
-    ctx.fillRect(11, 3, 2, 9);
+    roundRect(ctx, -12.3, 2.5, 2.4, 7.5, 1.2); ctx.fill();
+    roundRect(ctx, 9.9, 2.5, 2.4, 7.5, 1.2); ctx.fill();
 
-    // 手臂（握拳擺動）
-    const arms = [[-20, -sw], [14, sw]];
-    for (const [ax, k] of arms) {
-      ctx.fillStyle = skin;
-      roundRect(ctx, ax, -8 + k * 6, 6, 14, 3); ctx.fill();
-      ctx.beginPath(); ctx.arc(ax + 3, 6 + k * 6, 3.6, 0, Math.PI * 2); ctx.fill();
+    // 3. 擺動小手與奶油白短袖
+    const arms = [[-20.5, -sw, -1], [13.5, sw, 1]];
+    for (const [ax, k, side] of arms) {
+      const ay = k * 5.2;
+      ctx.fillStyle = skinG;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.9;
+      roundRect(ctx, ax + (side < 0 ? 0.5 : 0), -7 + ay, 6.5, 13, 3.2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(ax + (side < 0 ? 3.8 : 3.2), 5.5 + ay, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
 
-    // 白色 T 恤：袖口藍邊加橘線、衣身一道橘色斜線
-    ctx.fillStyle = '#fbfbfb';
-    roundRect(ctx, -15, -15, 30, 19, 8); ctx.fill();
-    roundRect(ctx, -21, -14, 9, 9, 3); ctx.fill();
-    roundRect(ctx, 12, -14, 9, 9, 3); ctx.fill();
+    // 4. 奶油水彩白 T 恤（藍邊橘條、背面可愛圓形年齡徽章）
+    const teeG = ctx.createLinearGradient(0, -16, 0, 5);
+    teeG.addColorStop(0, '#fffefb');
+    teeG.addColorStop(1, '#eee7dd');
+    // 左右蓬蓬短袖
+    ctx.fillStyle = teeG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    roundRect(ctx, -21.5, -14.5, 10, 9.5, 4.2); ctx.fill(); ctx.stroke();
+    roundRect(ctx, 11.5, -14.5, 10, 9.5, 4.2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = blue;
+    ctx.fillRect(-20.2, -7.8, 7.6, 2.2);
+    ctx.fillRect(12.6, -7.8, 7.6, 2.2);
+    ctx.fillStyle = orange;
+    ctx.fillRect(-20.2, -9.6, 7.6, 1.4);
+    ctx.fillRect(12.6, -9.6, 7.6, 1.4);
+
+    // T 恤衣身
+    ctx.fillStyle = teeG;
+    roundRect(ctx, -15, -15.5, 30, 19.5, 8.5); ctx.fill();
     ctx.save();
-    roundRect(ctx, -15, -15, 30, 19, 8); ctx.clip();
+    roundRect(ctx, -15, -15.5, 30, 19.5, 8.5); ctx.clip();
     ctx.fillStyle = orange;
     ctx.beginPath();
-    ctx.moveTo(-15, 1); ctx.lineTo(15, -9); ctx.lineTo(15, -5.5); ctx.lineTo(-15, 4.5);
+    ctx.moveTo(-16, 0.5); ctx.lineTo(16, -9.5); ctx.lineTo(16, -5.5); ctx.lineTo(-16, 4.5);
     ctx.closePath(); ctx.fill();
     ctx.restore();
-    ctx.strokeStyle = '#d5d8de';
-    ctx.lineWidth = 1;
-    roundRect(ctx, -15, -15, 30, 19, 8); ctx.stroke();
-    ctx.fillStyle = blue;
-    ctx.fillRect(-21, -7.5, 9, 2.6);
-    ctx.fillRect(12, -7.5, 9, 2.6);
-    ctx.fillStyle = orange;
-    ctx.fillRect(-21, -9.3, 9, 1.4);
-    ctx.fillRect(12, -9.3, 9, 1.4);
-    ctx.fillStyle = blue;
-    ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(Math.floor(a)), 0, -5);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    roundRect(ctx, -15, -15.5, 30, 19.5, 8.5); ctx.stroke();
 
-    // 脖子、耳朵、頭
-    ctx.fillStyle = skin;
-    ctx.fillRect(-3.5, -19, 7, 5);
-    ctx.beginPath(); ctx.arc(-10.5, -24, 3, 0, Math.PI * 2); ctx.arc(10.5, -24, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -25, 10.5, 0, Math.PI * 2); ctx.fill();
-    // 藍色領口
+    // 背面圓形小年齡章
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.92)';
     ctx.strokeStyle = blue;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(0, -16, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, -8.5, -10.2, 17, 11, 5.5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = blue;
+    ctx.font = '900 9.5px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(Math.floor(a)), 0, -4.4);
 
-    // 棕色刺蝟頭（四周翹起的髮尖）
-    ctx.fillStyle = hair;
+    // 5. 飄逸暖陽小領巾（朝右肩微風飄動，不遮住背面年齡徽章）
+    const flap = Math.sin(player.phase * 1.15) * 3.8 - lean * 14;
+    const scarfG = ctx.createLinearGradient(2, -16, 15 + flap, 1);
+    scarfG.addColorStop(0, '#ffe07d');
+    scarfG.addColorStop(1, '#ffaa5a');
+    ctx.fillStyle = scarfG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    const spikes = 7;
-    for (let i = 0; i <= spikes * 2; i++) {
-      const t = i / (spikes * 2);
-      const ang = Math.PI * (0.9 + t * 1.2);
-      const rr = i % 2 === 0 ? 10.5 : 13.5 + ((i * 5) % 3) * 0.7;
-      const px = Math.cos(ang) * rr;
-      const py = -26 + Math.sin(ang) * rr;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    ctx.moveTo(3, -15.5);
+    ctx.quadraticCurveTo(11 + flap * 0.45, -13, 14 + flap, -4.5);
+    ctx.quadraticCurveTo(15.5 + flap, -1.2, 11.2 + flap * 0.85, -1.8);
+    ctx.quadraticCurveTo(7.5 + flap * 0.35, -8, 1.5, -13.2);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // 領口圍巾圈
+    ctx.fillStyle = '#ffbe55';
+    roundRect(ctx, -7.5, -17.2, 15, 4.8, 2.4); ctx.fill(); ctx.stroke();
+
+    // 6. 圓潤 Q 版頭部、小耳朵與轉向時露出的微笑腮紅
+    const headShift = lean * 4.5;
+    ctx.save();
+    ctx.translate(headShift, 0);
+
+    // 小耳朵（內耳淡淡粉紅）
+    ctx.fillStyle = skinG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.arc(-12.5, -26.5, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(12.5, -26.5, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 150, 165, 0.55)';
+    ctx.beginPath(); ctx.arc(-12.5, -26.5, 1.8, 0, Math.PI * 2); ctx.arc(12.5, -26.5, 1.8, 0, Math.PI * 2); ctx.fill();
+
+    // 頭部底圓
+    ctx.fillStyle = skinG;
+    ctx.beginPath(); ctx.arc(0, -27.5, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 轉彎時臉頰微微露出淡淡腮紅，增添親切感
+    if (Math.abs(lean) > 0.04) {
+      const side = Math.sign(lean);
+      ctx.fillStyle = 'rgba(255, 138, 158, 0.55)';
+      ctx.beginPath(); ctx.ellipse(side * 9.5, -23.5, 3.2, 2.1, 0, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath(); ctx.arc(0, -26, 11, 0, Math.PI * 2); ctx.fill();
-    // 後腦勺的髮尾
+
+    // 7. 繪本水彩蓬鬆栗棕髮（流暢曲線髮束＋暖棕描邊＋陽光天使光環）
+    const hairG = ctx.createRadialGradient(-4, -36, 3, 0, -28, 19);
+    hairG.addColorStop(0, hairTop);
+    hairG.addColorStop(1, hairBot);
+    const tuftSway = sw * 0.9;
+    ctx.fillStyle = hairG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.1;
     ctx.beginPath();
-    ctx.moveTo(-9, -21); ctx.lineTo(-6, -14); ctx.lineTo(-3, -19);
-    ctx.lineTo(0, -13.5); ctx.lineTo(3, -19); ctx.lineTo(6, -14); ctx.lineTo(9, -21);
+    ctx.moveTo(-12.5, -23.5);
+    ctx.quadraticCurveTo(-17.5, -27, -14.2, -31.8);
+    ctx.quadraticCurveTo(-16.2, -37.2, -9.8, -38.2);
+    ctx.quadraticCurveTo(-8.5, -44.2, -2.2, -41.5 + tuftSway * 0.4);
+    ctx.quadraticCurveTo(2.5, -45.8 + tuftSway * 0.6, 6.2, -40.2);
+    ctx.quadraticCurveTo(13.5, -41.5, 13.8, -34.2);
+    ctx.quadraticCurveTo(17.8, -30.5, 13.5, -25.2);
+    ctx.quadraticCurveTo(12.2, -19.5, 8.2, -20.8);
+    ctx.quadraticCurveTo(5.8, -17.2, 2.8, -20.2);
+    ctx.quadraticCurveTo(0, -16.2, -3.2, -20.2);
+    ctx.quadraticCurveTo(-6.5, -17.4, -9.2, -21);
+    ctx.quadraticCurveTo(-12.6, -20.5, -12.5, -23.5);
     ctx.closePath();
     ctx.fill();
-    // 頭髮亮部
+    ctx.stroke();
+
+    // 頂部水彩暖陽高光弧
     ctx.strokeStyle = hairHi;
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-5, -31); ctx.quadraticCurveTo(-1, -27, -4, -22); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(4, -32); ctx.quadraticCurveTo(7, -28, 5, -23); ctx.stroke();
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(-1, -30.5, 8.5, Math.PI * 1.15, Math.PI * 1.52);
+    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(1, -30.5, 8.5, Math.PI * 1.62, Math.PI * 1.82);
+    ctx.stroke();
 
     ctx.restore();
+    ctx.restore();
 
-    // 加速時的速度線
+    // 加速時的暖白微風線
     if (boosting) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = 'rgba(255, 252, 240, 0.85)';
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       for (let i = 0; i < 4; i++) {
         const lx = x - 18 + i * 12;
         const off = (scrollY * 0.8 + i * 23) % 30;
-        ctx.beginPath(); ctx.moveTo(lx, y + 26 + off); ctx.lineTo(lx, y + 44 + off); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(lx, y + 28 + off); ctx.lineTo(lx, y + 46 + off); ctx.stroke();
       }
     }
   }
