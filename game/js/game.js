@@ -24,7 +24,7 @@
   const PX_PER_M = 40;     // 40 像素 = 1 公尺
   const M_PER_YEAR = 25;   // 每跑 25 公尺長 1 歲
   const START_AGE = 18;
-  const END_AGE = 100;
+  const END_AGE = 70;        // 跑到 70 歲過關；最慢的關卡不加速約 2 分 54 秒，不超過 3 分鐘
 
   const METERS = {
     health: { name: '健康', color: '#3cb371', item: 'apple', obs: 'moon', obsName: '熬夜' },
@@ -36,20 +36,20 @@
   const STAGES = [
     { age: 18, name: '校園時光', side: '#8fd16a', side2: '#80c45c', road: '#e2825a', line: '#fff3e6', decor: ['tree', 'bush', 'bench', 'tree'] },
     { age: 23, name: '職場新鮮人', side: '#dfe3e8', side2: '#d0d5dc', road: '#a3aebb', line: '#f3f6f9', decor: ['plant', 'desk', 'cooler', 'plant'] },
-    { age: 40, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
-    { age: 65, name: '樂活退休', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
+    { age: 35, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
+    { age: 55, name: '樂活熟齡', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
   ];
 
   // 四個關卡：難度越高，速度、量表下降、障礙越多，財富計算倍率也越高
   const LEVELS = [
     { id: 'breakfast', name: '街角早餐店', stars: 1, color: '#27ae60', speed: 0.85, decay: 0.8, density: 0.9, obs: 0.85,
-      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85 },
+      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 3.0 },
     { id: 'startup', name: '新創小公司', stars: 2, color: '#3b82f6', speed: 1, decay: 1, density: 1, obs: 1,
-      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80 },
+      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.8 },
     { id: 'tech', name: '上市科技公司', stars: 3, color: '#9b59b6', speed: 1.15, decay: 1.15, density: 1.1, obs: 1.15,
-      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80 },
+      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.6 },
     { id: 'global', name: '跨國集團', stars: 4, color: '#e74c3c', speed: 1.3, decay: 1.3, density: 1.2, obs: 1.3,
-      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75 }
+      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.4 }
   ];
   let level = LEVELS[0];
   const bestKey = (lv) => 'runlife_best_' + lv.id;
@@ -96,6 +96,7 @@
   let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
   let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
   let pickups, shake, banner, flash, curColors, playTime, scrollY;
+  let nextSweep, sweepTipShown;
 
   function colorsOf(st) {
     return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
@@ -112,6 +113,8 @@
     floaters = [];
     decor = [];
     nextSpawn = 420;
+    nextSweep = 9;
+    sweepTipShown = false;
     nextDecor = 0;
     boosting = false;
     wasBoosting = false;
@@ -236,13 +239,72 @@
       if (isObs) {
         obsInRow++;
         const k = METER_KEYS[(Math.random() * 3) | 0];
-        const drift = a >= 40 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 40)) : 0;
+        const drift = a >= 35 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 35)) : 0;
         objects.push({ kind: 'obs', meter: k, type: METERS[k].obs, x, y: -40, r: 18, vx: drift, t: Math.random() * 6 });
       } else {
         const k = pickNeededMeter();
         objects.push({ kind: 'item', meter: k, type: METERS[k].item, x, y: -40, r: 17, vx: 0, t: Math.random() * 6 });
       }
     });
+  }
+
+  // 長度橫跨整條跑道：左右閃躲不掉，只能加速搶先通過；站在遠離來向的一側可以多爭取一點時間
+  const SWEEP_W = ROAD_R - ROAD_L + 20;
+  const SWEEP_H = 26;
+  const SWEEP_VX = 500;
+  function spawnSweep() {
+    // 不論跑多快，都固定在「不加速就會撞上」的前 sweepWarn 秒出現警告，
+    // 站在跑道中間時，警告後約 1.2～1.8 秒內開始加速就能搶先通過
+    const v = baseSpeed();
+    const T = level.sweepWarn;
+    const y0 = player.y - 4 - v * T;
+    const dir = Math.random() < 0.5 ? 1 : -1;      // 1 = 從左往右
+    const h = SWEEP_VX;
+    const x0 = W / 2 - dir * h * T;                // T 秒後正好蓋滿整條跑道
+    objects.push({ kind: 'sweep', meter: 'health', x: x0, y: y0, w: SWEEP_W, hh: SWEEP_H, vx: dir * h, dir, t: 0 });
+    Sound.warn();
+    if (!sweepTipShown) {
+      sweepTipShown = true;
+      toast('臨時加班橫衝過整條跑道！往遠離它的一側移動，再加速衝過去！', 3600);
+    }
+  }
+
+  function updateSweep(o, mult) {
+    o.x += o.vx * o.dtLast;
+    if (o.hit || o.passed) return;
+    const px = player.x;
+    const py = player.y - 4;
+    const pr = player.r - 3;
+    const nx = clamp(px, o.x - o.w / 2, o.x + o.w / 2);
+    const ny = clamp(py, o.y - o.hh / 2, o.y + o.hh / 2);
+    const overlap = (px - nx) * (px - nx) + (py - ny) * (py - ny) < pr * pr;
+    if (overlap && player.invuln > 0) {
+      // 無敵時間內穿過：不扣分，也不算閃過
+      o.hit = true;
+    } else if (overlap) {
+      o.hit = true;
+      meters.health = Math.max(0, meters.health - 16);
+      meters.joy = Math.max(0, meters.joy - 16);
+      player.invuln = 1.0;
+      shake = 0.35;
+      flash = 0.3;
+      Sound.hit();
+      if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) { /* 忽略 */ } }
+      burst(px, py, '#f5b800', 14);
+      floaters.push({ text: '臨時加班 -健康 -快樂', x: clamp(px, 110, W - 110), y: py - 30, t: 0, color: '#e23d3d' });
+      if (level.hitLoss > 0 && score > 0) {
+        const loss = Math.min(score, level.hitLoss);
+        score -= loss;
+        floaters.push({ text: '財富 -' + Math.ceil(loss), x: clamp(px, 110, W - 110), y: py - 6, t: 0, color: '#e23d3d' });
+      }
+    } else if (o.y - o.hh / 2 > py + pr) {
+      // 主角已經通過這一排，閃過成功
+      o.passed = true;
+      const bonus = level.itemVal * 2 * mult;
+      score += bonus;
+      Sound.dodge();
+      floaters.push({ text: '閃過臨時加班！財富 +' + bonus, x: W / 2, y: py - 40, t: 0, color: '#e08a00', big: true });
+    }
   }
 
   function spawnDecor(y) {
@@ -374,7 +436,7 @@
     tag.style.setProperty('--lv', level.color);
     $('overTitle').textContent = win ? '人生圓滿！' : '人生跑完了';
     $('overReason').textContent = win
-      ? '你跑完了 100 年的人生，把健康、工作、快樂都顧好了！'
+      ? '你一路跑到 70 歲，把健康、工作、快樂都顧好了！'
       : END_TEXT[reasonKey];
     $('overScore').textContent = final;
     $('overAge').textContent = Math.floor(Math.min(age(), END_AGE)) + ' 歲';
@@ -483,12 +545,18 @@
       spawnRow();
       nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1) / level.density;
     }
+    nextSweep -= dt;
+    if (nextSweep <= 0) {
+      spawnSweep();
+      nextSweep = rand(8, 13) / level.density;
+    }
 
     // 物件移動與碰撞
     if (player.invuln > 0) player.invuln -= dt;
     for (const o of objects) {
       o.y += dy;
       o.t += dt;
+      if (o.kind === 'sweep') { o.dtLast = dt; updateSweep(o, mult); continue; }
       if (o.vx) {
         o.x += o.vx * dt;
         if (o.x < ROAD_L + o.r) { o.x = ROAD_L + o.r; o.vx = -o.vx; }
@@ -529,7 +597,8 @@
         }
       }
     }
-    objects = objects.filter((o) => !o.dead && o.y < H + 60);
+    objects = objects.filter((o) => !o.dead && o.y < H + 60 &&
+      !(o.kind === 'sweep' && (o.dir > 0 ? o.x - o.w / 2 > W + 20 : o.x + o.w / 2 < -20)));
 
     // 特效
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt + dy * 0.3; p.t += dt; }
@@ -604,6 +673,9 @@
   }
 
   const Draw = {
+    sweep(c, x, y, r) {
+      drawSweepBody(c, x, y, r * 2.8, r * 0.95, 0);
+    },
     apple(c, x, y, r) {
       c.fillStyle = '#e8453c';
       c.beginPath();
@@ -693,7 +765,102 @@
     }
   };
 
+  function drawSweepBody(c, cx, cy, w, h, t) {
+    // 黃黑相間的推車隊伍，中間掛著「臨時加班」牌子
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.18)';
+    roundRect(c, cx - w / 2 + 4, cy - h / 2 + 6, w, h, 8); c.fill();
+    roundRect(c, cx - w / 2, cy - h / 2, w, h, 8);
+    c.fillStyle = '#ffcc2e';
+    c.fill();
+    c.clip();
+    c.fillStyle = '#2b2d42';
+    for (let sx = -w; sx < w; sx += 22) {
+      c.beginPath();
+      c.moveTo(cx + sx, cy + h / 2);
+      c.lineTo(cx + sx + 11, cy + h / 2);
+      c.lineTo(cx + sx + 11 + h, cy - h / 2);
+      c.lineTo(cx + sx + h, cy - h / 2);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+    // 輪子
+    c.fillStyle = '#2b2d42';
+    const step = w / 4;
+    for (let i = 0; i < 4; i++) {
+      const wx = cx - w / 2 + step * (i + 0.5);
+      c.beginPath(); c.arc(wx, cy - h / 2 - 1, 3.5, 0, Math.PI * 2); c.arc(wx, cy + h / 2 + 1, 3.5, 0, Math.PI * 2); c.fill();
+    }
+    // 牌子
+    const lw = Math.min(w * 0.6, 86);
+    c.fillStyle = '#e23d3d';
+    roundRect(c, cx - lw / 2, cy - h * 0.36, lw, h * 0.72, 6); c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = '900 ' + Math.round(h * 0.45) + 'px sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('臨時加班', cx, cy + 1);
+  }
+
+  function drawSweep(o) {
+    const left = o.x - o.w / 2;
+    const right = o.x + o.w / 2;
+    const offscreen = right < 0 || left > W;
+    const blink = Math.floor(o.t * 8) % 2 === 0;
+    if (state !== 'over' && !o.passed && !o.hit && (right < ROAD_L || left > ROAD_R)) {
+      // 還沒衝進跑道：整排畫紅色虛線警告
+      ctx.save();
+      ctx.globalAlpha = blink ? 0.75 : 0.35;
+      ctx.strokeStyle = '#e23d3d';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.moveTo(ROAD_L, o.y); ctx.lineTo(ROAD_R, o.y); ctx.stroke();
+      ctx.restore();
+    }
+    if (offscreen) return;
+    // 速度線
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    const tail = o.dir > 0 ? left : right;
+    for (let i = -1; i <= 1; i++) {
+      const len = 18 + (Math.floor(o.t * 20 + i) % 3) * 6;
+      ctx.beginPath();
+      ctx.moveTo(tail - o.dir * 6, o.y + i * 9);
+      ctx.lineTo(tail - o.dir * (6 + len), o.y + i * 9);
+      ctx.stroke();
+    }
+    drawSweepBody(ctx, o.x, o.y, o.w, o.hh, o.t);
+  }
+
+  // 臨時加班還在畫面外時的「!」警告，畫在 HUD 之上、跑道內側，避開分數面板與右上角按鈕
+  function drawSweepWarnings() {
+    for (const o of objects) {
+      if (o.kind !== 'sweep' || o.passed || o.hit) continue;
+      if (!(o.x + o.w / 2 < 0 || o.x - o.w / 2 > W)) continue;
+      const blink = Math.floor(o.t * 8) % 2 === 0;
+      const ey = Math.max(o.y, 150);
+      const ex = o.dir > 0 ? ROAD_L + 24 : ROAD_R - 24;
+      ctx.fillStyle = blink ? '#e23d3d' : '#ff7a3d';
+      ctx.beginPath(); ctx.arc(ex, ey, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 24px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', ex, ey + 1);
+      const lx = o.dir > 0 ? ex + 26 : ex - 26;
+      ctx.textAlign = o.dir > 0 ? 'left' : 'right';
+      ctx.font = '900 15px sans-serif';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeText('臨時加班衝過來！', lx, ey);
+      ctx.fillStyle = '#e23d3d';
+      ctx.fillText('臨時加班衝過來！', lx, ey);
+    }
+  }
+
   function drawObject(o) {
+    if (o.kind === 'sweep') { drawSweep(o); return; }
     const bob = Math.sin(o.t * 4) * 2.5;
     const color = METERS[o.meter].color;
     // 影子
@@ -833,9 +1000,11 @@
     const y = player.y;
     if (player.invuln > 0 && Math.floor(player.invuln * 12) % 2 === 0 && state === 'play') return;
     const a = (state === 'title' || state === 'how' || state === 'level') ? 30 : age();
-    // 主角造型參考封面插畫：棕色刺蝟頭、白 T 橘邊、深藍短褲、紅色跑鞋
-    const hair = a < 45 ? '#7a4a24' : a < 65 ? '#8c7b6b' : '#e4e4e4';
-    const hairHi = a < 45 ? '#a5683a' : a < 65 ? '#b2a393' : '#ffffff';
+    // 主角造型參考插畫：棕色刺蝟頭、白 T（藍色領口與袖口、橘色斜線）、深色短褲橘色側線、紅色跑鞋
+    const hair = a < 40 ? '#865227' : a < 55 ? '#8c7b6b' : '#e4e4e4';
+    const hairHi = a < 40 ? '#b47a45' : a < 55 ? '#b2a393' : '#ffffff';
+    const blue = '#2f6fd6';
+    const orange = '#f39c34';
     const skin = '#f5c9a0';
     const sw = Math.sin(player.phase);
     const lean = clamp(player.vx / 1200, -0.35, 0.35);
@@ -861,10 +1030,10 @@
       ctx.fillRect(lx - 1, 23 + k * 6, 9, 2);
     }
 
-    // 深藍短褲（側邊白線）
-    ctx.fillStyle = '#262b3d';
+    // 深色短褲（側邊橘線）
+    ctx.fillStyle = '#2d3140';
     roundRect(ctx, -13, 1, 26, 12, 4); ctx.fill();
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = orange;
     ctx.fillRect(-13, 3, 2, 9);
     ctx.fillRect(11, 3, 2, 9);
 
@@ -876,19 +1045,28 @@
       ctx.beginPath(); ctx.arc(ax + 3, 6 + k * 6, 3.6, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 白色 T 恤 + 橘色滾邊
+    // 白色 T 恤：袖口藍邊加橘線、衣身一道橘色斜線
     ctx.fillStyle = '#fbfbfb';
     roundRect(ctx, -15, -15, 30, 19, 8); ctx.fill();
     roundRect(ctx, -21, -14, 9, 9, 3); ctx.fill();
     roundRect(ctx, 12, -14, 9, 9, 3); ctx.fill();
+    ctx.save();
+    roundRect(ctx, -15, -15, 30, 19, 8); ctx.clip();
+    ctx.fillStyle = orange;
+    ctx.beginPath();
+    ctx.moveTo(-15, 1); ctx.lineTo(15, -9); ctx.lineTo(15, -5.5); ctx.lineTo(-15, 4.5);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = '#d5d8de';
     ctx.lineWidth = 1;
     roundRect(ctx, -15, -15, 30, 19, 8); ctx.stroke();
-    ctx.fillStyle = '#f39c34';
-    ctx.fillRect(-21, -7, 9, 2.2);
-    ctx.fillRect(12, -7, 9, 2.2);
-    ctx.fillRect(-15, 1.8, 30, 2.2);
-    ctx.fillStyle = '#f39c34';
+    ctx.fillStyle = blue;
+    ctx.fillRect(-21, -7.5, 9, 2.6);
+    ctx.fillRect(12, -7.5, 9, 2.6);
+    ctx.fillStyle = orange;
+    ctx.fillRect(-21, -9.3, 9, 1.4);
+    ctx.fillRect(12, -9.3, 9, 1.4);
+    ctx.fillStyle = blue;
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(Math.floor(a)), 0, -5);
@@ -898,8 +1076,8 @@
     ctx.fillRect(-3.5, -19, 7, 5);
     ctx.beginPath(); ctx.arc(-10.5, -24, 3, 0, Math.PI * 2); ctx.arc(10.5, -24, 3, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(0, -25, 10.5, 0, Math.PI * 2); ctx.fill();
-    // 橘色領口
-    ctx.strokeStyle = '#f39c34';
+    // 藍色領口
+    ctx.strokeStyle = blue;
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(0, -16, 5.5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
 
@@ -1076,7 +1254,10 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') drawHUD();
+    if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') {
+      drawHUD();
+      if (state !== 'over') drawSweepWarnings();
+    }
 
     if (banner) {
       const t = banner.t;
@@ -1167,6 +1348,12 @@
   function drawIcons() {
     document.querySelectorAll('canvas.ico').forEach((cv) => {
       const k = cv.dataset.k;
+      if (k === 'sweep') {
+        cv.width = 160;
+        cv.height = 64;
+        drawSweepBody(cv.getContext('2d'), 78, 30, 148, 40, 0);
+        return;
+      }
       const size = 64;
       cv.width = size;
       cv.height = size;

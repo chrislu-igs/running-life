@@ -111,6 +111,18 @@
       this.noise(0.2, { vol: 0.35, freq: 900 });
     },
 
+    warn() {
+      this.tone(1175, 0.09, { type: 'square', vol: 0.13 });
+      this.tone(1175, 0.09, { type: 'square', vol: 0.13, when: 0.14 });
+      this.tone(1175, 0.09, { type: 'square', vol: 0.13, when: 0.28 });
+    },
+
+    dodge() {
+      this.tone(659, 0.1, { type: 'triangle', vol: 0.22 });
+      this.tone(880, 0.1, { type: 'triangle', vol: 0.22, when: 0.07 });
+      this.tone(1175, 0.22, { type: 'triangle', vol: 0.22, when: 0.14 });
+    },
+
     boost() { this.noise(0.35, { vol: 0.15, type: 'bandpass', freq: 500, to: 2400 }); },
 
     balance() {
