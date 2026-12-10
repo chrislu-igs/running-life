@@ -47,15 +47,61 @@ canvas#game { display: block; touch-action: none; }
 #scrPause, #scrOver, #scrRotate, #scrHow { background: rgba(43, 45, 66, .45); }
 
 .logo {
-  font-size: 3rem;
-  line-height: 1.1;
+  width: 22rem;
+  max-width: 100%;
+  margin: 0;
+  line-height: 0;
+  animation: logoFloat 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 .25rem .4rem rgba(43, 45, 66, .22));
+}
+
+.logo-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.logo-chars text {
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif;
+  font-size: 74px;
   font-weight: 900;
-  letter-spacing: .25rem;
-  color: #ff7a3d;
-  -webkit-text-stroke: .12rem #fff;
-  paint-order: stroke fill;
-  text-shadow: 0 .35rem 0 rgba(0, 0, 0, .18);
-  animation: bob 1.6s ease-in-out infinite;
+}
+
+.logo-speed {
+  animation: speedPulse 1.1s ease-in-out infinite;
+}
+
+.logo-shimmer {
+  animation: shimmerSweep 3.2s ease-in-out infinite;
+}
+
+.logo-sparkle path {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sparkleTwinkle 2.1s ease-in-out infinite;
+}
+.logo-sparkle.s2 path { animation-delay: .7s; }
+.logo-sparkle.s3 path { animation-delay: 1.35s; }
+
+@keyframes logoFloat {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-.4rem) rotate(1deg); }
+}
+
+@keyframes speedPulse {
+  0%, 100% { transform: translateX(0); opacity: 1; }
+  50% { transform: translateX(-4px); opacity: .78; }
+}
+
+@keyframes shimmerSweep {
+  0%, 55% { transform: translateX(0); }
+  100% { transform: translateX(620px); }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% { transform: scale(.75) rotate(0deg); opacity: .8; }
+  50% { transform: scale(1.18) rotate(22deg); opacity: 1; }
 }
 
 @keyframes bob { 50% { transform: translateY(-.35rem); } }

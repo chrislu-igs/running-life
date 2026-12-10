@@ -26,7 +26,97 @@
 
   <!-- 開始畫面 -->
   <div id="scrTitle" class="screen">
-    <h1 class="logo">跑跑人生</h1>
+    <h1 class="logo" aria-label="跑跑人生">
+      <svg class="logo-svg" viewBox="0 0 420 144" role="img" aria-hidden="true">
+        <defs>
+          <!-- 主字漸層：陽光金黃 -> 活力橘紅 -->
+          <linearGradient id="logoFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fff478"/>
+            <stop offset="48%" stop-color="#ffaa2b"/>
+            <stop offset="100%" stop-color="#ff5e2b"/>
+          </linearGradient>
+
+          <!-- 動態掃光漸層 -->
+          <linearGradient id="logoShine" x1="0" y1="0" x2="1" y2="0.25">
+            <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="40%" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="50%" stop-color="#fff" stop-opacity="0.7"/>
+            <stop offset="60%" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+
+          <!-- 三色平衡光弧（健康綠 / 工作藍 / 快樂粉） -->
+          <linearGradient id="balanceArc" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#3cb371"/>
+            <stop offset="33%" stop-color="#3cb371"/>
+            <stop offset="36%" stop-color="#3b82f6"/>
+            <stop offset="64%" stop-color="#3b82f6"/>
+            <stop offset="67%" stop-color="#f06aa8"/>
+            <stop offset="100%" stop-color="#f06aa8"/>
+          </linearGradient>
+
+          <!-- 跑跑人生四字（微傾斜、錯落跳躍感） -->
+          <g id="logoChars" class="logo-chars" text-anchor="middle">
+            <text x="90" y="92" transform="rotate(-6 90 72) skewX(-6)">跑</text>
+            <text x="172" y="84" transform="rotate(3 172 64) skewX(-6)">跑</text>
+            <text x="252" y="90" transform="rotate(-3 252 70) skewX(-6)">人</text>
+            <text x="332" y="84" transform="rotate(5 332 64) skewX(-6)">生</text>
+          </g>
+
+          <!-- 遮罩：將光澤與掃光限制在字體內部 -->
+          <mask id="logoTextMask">
+            <use href="#logoChars" fill="#fff"/>
+          </mask>
+        </defs>
+
+        <!-- 左側速度線 -->
+        <g class="logo-speed" stroke-linecap="round">
+          <line x1="12" y1="48" x2="40" y2="45" stroke="#2b2d42" stroke-width="9"/>
+          <line x1="12" y1="48" x2="40" y2="45" stroke="#fff478" stroke-width="4.5"/>
+          <line x1="6" y1="68" x2="36" y2="66" stroke="#2b2d42" stroke-width="8"/>
+          <line x1="6" y1="68" x2="36" y2="66" stroke="#ffffff" stroke-width="4"/>
+          <line x1="18" y1="88" x2="42" y2="86" stroke="#2b2d42" stroke-width="7"/>
+          <line x1="18" y1="88" x2="42" y2="86" stroke="#ffaa2b" stroke-width="3.5"/>
+        </g>
+
+        <!-- 下方三色平衡跑道弧線 -->
+        <g class="logo-arc">
+          <path d="M 68 122 Q 210 104 360 116" fill="none" stroke="#2b2d42" stroke-width="15" stroke-linecap="round" opacity="0.24" transform="translate(0 4)"/>
+          <path d="M 68 122 Q 210 104 360 116" fill="none" stroke="#2b2d42" stroke-width="14" stroke-linecap="round"/>
+          <path d="M 68 122 Q 210 104 360 116" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+          <path d="M 68 122 Q 210 104 360 116" fill="none" stroke="url(#balanceArc)" stroke-width="5.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- 字體多層立體結構 -->
+        <!-- 1. 柔和投影 -->
+        <use href="#logoChars" y="10" fill="#1b1d30" stroke="#1b1d30" stroke-width="24" stroke-linejoin="round" opacity="0.28"/>
+        <!-- 2. 深藍厚外框（與深色主題呼應，在紅土跑道上超顯眼） -->
+        <use href="#logoChars" y="5" fill="#2b2d42" stroke="#2b2d42" stroke-width="22" stroke-linejoin="round"/>
+        <!-- 3. 白色貼紙邊框 -->
+        <use href="#logoChars" fill="#ffffff" stroke="#ffffff" stroke-width="14" stroke-linejoin="round"/>
+        <!-- 4. 橘紅立體厚底 -->
+        <use href="#logoChars" y="4.5" fill="#c74312" stroke="#c74312" stroke-width="4.5" stroke-linejoin="round"/>
+        <!-- 5. 陽光金橘主體 -->
+        <use href="#logoChars" fill="url(#logoFill)" stroke="#ff8f24" stroke-width="1" stroke-linejoin="round"/>
+
+        <!-- 6. 頂部立體高光 + 動態掃光 -->
+        <g mask="url(#logoTextMask)">
+          <path d="M 20 18 Q 210 38 400 18 L 400 58 Q 210 70 20 58 Z" fill="#ffffff" opacity="0.34"/>
+          <rect class="logo-shimmer" x="-160" y="0" width="160" height="140" fill="url(#logoShine)"/>
+        </g>
+
+        <!-- 閃亮星星點綴 -->
+        <g class="logo-sparkle s1" transform="translate(382 32)">
+          <path d="M0-13 C1.5-3 3-1.5 13 0 C3 1.5 1.5 3 0 13 C-1.5 3-3 1.5-13 0 C-3-1.5-1.5-3 0-13 Z" fill="#fff478" stroke="#2b2d42" stroke-width="2.2" stroke-linejoin="round"/>
+        </g>
+        <g class="logo-sparkle s2" transform="translate(52 24)">
+          <path d="M0-9 C1-2 2-1 9 0 C2 1 1 2 0 9 C-1 2-2 1-9 0 C-2-1-1-2 0-9 Z" fill="#ffffff" stroke="#2b2d42" stroke-width="1.8" stroke-linejoin="round"/>
+        </g>
+        <g class="logo-sparkle s3" transform="translate(390 88)">
+          <path d="M0-7 C.8-1.6 1.6-.8 7 0 C1.6.8.8 1.6 0 7 C-.8 1.6-1.6.8-7 0 C-1.6-.8-.8-1.6 0-7 Z" fill="#ffffff" stroke="#2b2d42" stroke-width="1.6" stroke-linejoin="round"/>
+        </g>
+      </svg>
+    </h1>
     <img class="hero-img" src="img/hero.jpg" alt="跑跑人生主角">
     <div class="subtitle">從 18 歲跑到 100 歲，平衡健康、工作、快樂</div>
     <div class="menu">
