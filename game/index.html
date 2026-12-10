@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2b2d42">
+<meta name="theme-color" content="#f6d8c4">
 <title>跑跑人生</title>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -141,13 +141,31 @@
       <h2>玩法說明</h2>
       <p class="goal">一路往前跑，別讓<b class="c-h">健康</b>、<b class="c-w">工作</b>、<b class="c-j">快樂</b>任何一條量表歸零，跑到 <b>70 歲</b>就是人生圓滿！一局最多 3 分鐘。</p>
       <div class="how-grid">
-        <div class="how-row"><canvas class="ico" data-k="apple"></canvas><span>蘋果：補<b class="c-h">健康</b></span><canvas class="ico" data-k="moon"></canvas><span>熬夜：扣<b class="c-h">健康</b></span></div>
-        <div class="how-row"><canvas class="ico" data-k="laptop"></canvas><span>筆電：補<b class="c-w">工作</b></span><canvas class="ico" data-k="snail"></canvas><span>拖延：扣<b class="c-w">工作</b></span></div>
-        <div class="how-row"><canvas class="ico" data-k="heart"></canvas><span>愛心：補<b class="c-j">快樂</b></span><canvas class="ico" data-k="cloud"></canvas><span>壓力：扣<b class="c-j">快樂</b></span></div>
-        <div class="how-row wide"><canvas class="ico wide-ico" data-k="sweep"></canvas><span><b class="c-r">臨時加班</b>會橫衝過整條跑道，扣<b class="c-h">健康</b>和<b class="c-j">快樂</b>。看到 <b class="c-r">!</b> 警告，往另一側移動再<b>加速</b>衝過去，閃過有財富加成！</span></div>
+        <div class="how-row row-h">
+          <div class="ico-group"><canvas class="ico" data-k="apple"></canvas><canvas class="ico" data-k="tea"></canvas><canvas class="ico" data-k="onigiri"></canvas></div>
+          <span>蘋果・熱茶・飯糰：補<b class="c-h">健康</b></span>
+          <canvas class="ico" data-k="moon"></canvas><span>熬夜：扣<b class="c-h">健康</b></span>
+        </div>
+        <div class="how-row row-w">
+          <div class="ico-group"><canvas class="ico" data-k="laptop"></canvas><canvas class="ico" data-k="coffee"></canvas><canvas class="ico" data-k="book"></canvas></div>
+          <span>筆電・咖啡・好書：補<b class="c-w">工作</b></span>
+          <canvas class="ico" data-k="snail"></canvas><span>拖延：扣<b class="c-w">工作</b></span>
+        </div>
+        <div class="how-row row-j">
+          <div class="ico-group"><canvas class="ico" data-k="heart"></canvas><canvas class="ico" data-k="cake"></canvas><canvas class="ico" data-k="sunflower"></canvas></div>
+          <span>愛心・蛋糕・向日葵：補<b class="c-j">快樂</b></span>
+          <canvas class="ico" data-k="cloud"></canvas><span>壓力：扣<b class="c-j">快樂</b></span>
+        </div>
+        <div class="how-row wide row-cat">
+          <img class="ico cat-ico" src="img/item_cat.png" alt="貓咪">
+          <span><b class="c-b">療癒貓咪</b>：嚕貓最舒壓！一次回復<b class="c-h">健康</b>、<b class="c-w">工作</b>、<b class="c-j">快樂</b>三條量表，再拿雙倍財富！</span>
+        </div>
+        <div class="how-row wide row-sweep">
+          <canvas class="ico wide-ico" data-k="sweep"></canvas>
+          <span><b class="c-p">情勒</b>／<b class="c-r">臨時加班</b>會從側邊橫衝過來，扣<b class="c-h">健康</b>和<b class="c-j">快樂</b>。看到它出現時，往另一側移並<b>加速</b>衝過去，閃過有財富加成！</span>
+        </div>
       </div>
       <p class="tip">三條量表都在 35 以上、而且差距不到 20 時，會進入<b class="c-b">人生平衡</b>，財富加倍累積！</p>
-      <p class="tip">跑得越遠、收集越多道具，<b class="c-b">財富</b>就越多。共有四個關卡，難度越高，財富加成也越多。</p>
       <ul class="ctrl">
         <li><b>手機傾斜</b>：左右傾斜移動，往前傾加速</li>
         <li><b>手指拖曳</b>：左右拖曳移動，按著往上滑加速</li>

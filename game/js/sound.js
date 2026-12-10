@@ -90,31 +90,37 @@
       src.stop(t + dur + 0.03);
     },
 
-    click() { this.tone(880, 0.08, { type: 'square', vol: 0.1 }); },
+    click() { this.tone(784, 0.07, { type: 'triangle', vol: 0.14 }); },
 
     pick(type) {
-      if (type === 'apple') {
-        this.tone(660, 0.12, { type: 'sine', vol: 0.3 });
-        this.tone(990, 0.18, { type: 'sine', vol: 0.3, when: 0.07 });
-      } else if (type === 'laptop') {
-        this.tone(520, 0.08, { type: 'square', vol: 0.14 });
-        this.tone(780, 0.14, { type: 'square', vol: 0.14, when: 0.06 });
+      if (type === 'cat') {
+        // 可愛的「喵～」聲 + 療癒星光和弦
+        this.tone(720, 0.11, { type: 'sine', vol: 0.28, to: 1080 });
+        this.tone(1080, 0.22, { type: 'sine', vol: 0.26, to: 680, when: 0.1 });
+        this.tone(1047, 0.16, { type: 'triangle', vol: 0.18, when: 0.16 });
+        this.tone(1319, 0.22, { type: 'triangle', vol: 0.18, when: 0.23 });
+      } else if (type === 'apple' || type === 'tea' || type === 'onigiri') {
+        this.tone(660, 0.12, { type: 'sine', vol: 0.28 });
+        this.tone(990, 0.18, { type: 'sine', vol: 0.28, when: 0.07 });
+      } else if (type === 'laptop' || type === 'coffee' || type === 'book') {
+        this.tone(587, 0.09, { type: 'triangle', vol: 0.22 });
+        this.tone(880, 0.15, { type: 'triangle', vol: 0.22, when: 0.06 });
       } else {
-        this.tone(784, 0.12, { type: 'triangle', vol: 0.3 });
-        this.tone(1047, 0.12, { type: 'triangle', vol: 0.3, when: 0.06 });
-        this.tone(1319, 0.2, { type: 'triangle', vol: 0.3, when: 0.12 });
+        this.tone(784, 0.12, { type: 'triangle', vol: 0.28 });
+        this.tone(1047, 0.12, { type: 'triangle', vol: 0.28, when: 0.06 });
+        this.tone(1319, 0.2, { type: 'triangle', vol: 0.28, when: 0.12 });
       }
     },
 
     hit() {
-      this.tone(220, 0.3, { type: 'sawtooth', vol: 0.22, to: 60 });
-      this.noise(0.2, { vol: 0.35, freq: 900 });
+      this.tone(220, 0.28, { type: 'sawtooth', vol: 0.18, to: 70 });
+      this.noise(0.18, { vol: 0.28, freq: 850 });
     },
 
     warn() {
-      this.tone(1175, 0.09, { type: 'square', vol: 0.13 });
-      this.tone(1175, 0.09, { type: 'square', vol: 0.13, when: 0.14 });
-      this.tone(1175, 0.09, { type: 'square', vol: 0.13, when: 0.28 });
+      // 柔和的提醒叮咚（不刺耳）
+      this.tone(880, 0.1, { type: 'triangle', vol: 0.16 });
+      this.tone(1175, 0.14, { type: 'triangle', vol: 0.16, when: 0.11 });
     },
 
     dodge() {
@@ -123,21 +129,21 @@
       this.tone(1175, 0.22, { type: 'triangle', vol: 0.22, when: 0.14 });
     },
 
-    boost() { this.noise(0.35, { vol: 0.15, type: 'bandpass', freq: 500, to: 2400 }); },
+    boost() { this.noise(0.32, { vol: 0.13, type: 'bandpass', freq: 520, to: 2200 }); },
 
     balance() {
       this.tone(988, 0.1, { type: 'triangle', vol: 0.18 });
-      this.tone(1319, 0.2, { type: 'triangle', vol: 0.18, when: 0.08 });
+      this.tone(1319, 0.22, { type: 'triangle', vol: 0.18, when: 0.08 });
     },
 
     stage() {
-      [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.2, { type: 'triangle', vol: 0.22, when: i * 0.09 }));
+      [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, { type: 'triangle', vol: 0.22, when: i * 0.09 }));
     },
 
-    count(final) { this.tone(final ? 1047 : 523, final ? 0.3 : 0.15, { type: 'square', vol: 0.12 }); },
+    count(final) { this.tone(final ? 1047 : 523, final ? 0.28 : 0.14, { type: 'triangle', vol: 0.2 }); },
 
     over() {
-      [523, 440, 349, 262].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.25, when: i * 0.18 }));
+      [523, 440, 349, 262].forEach((f, i) => this.tone(f, 0.4, { type: 'triangle', vol: 0.24, when: i * 0.18 }));
     },
 
     win() {
@@ -156,7 +162,7 @@
       this.timer = null;
     },
 
-    // 簡單的輕快背景音樂：C - Am - F - G 循環
+    // 輕快溫暖的背景音樂：C - Am - F - G 循環（柔和八音盒音色）
     schedule() {
       const eighth = 60 / this.tempo / 2;
       const chords = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]];
@@ -166,9 +172,9 @@
         const bar = Math.floor(this.step / 8) % 4;
         const s = this.step % 8;
         const ch = chords[bar];
-        if (s % 4 === 0) this.tone(ch[0] / 2, eighth * 3.6, { type: 'triangle', vol: 0.55, when, dest: this.music });
-        if (s !== 3 && s !== 7) this.tone(ch[pattern[s]] * 2, eighth * 0.9, { type: 'square', vol: 0.1, when, dest: this.music });
-        if (s % 2 === 1) this.noise(0.04, { vol: 0.12, type: 'highpass', freq: 7000, when, dest: this.music });
+        if (s % 4 === 0) this.tone(ch[0] / 2, eighth * 3.6, { type: 'sine', vol: 0.48, when, dest: this.music });
+        if (s !== 3 && s !== 7) this.tone(ch[pattern[s]] * 2, eighth * 0.95, { type: 'triangle', vol: 0.18, when, dest: this.music });
+        if (s % 2 === 1) this.noise(0.035, { vol: 0.08, type: 'highpass', freq: 7200, when, dest: this.music });
         this.nextNote += eighth;
         this.step++;
       }

@@ -27,29 +27,70 @@
   const END_AGE = 70;        // 跑到 70 歲過關；最慢的關卡不加速約 2 分 54 秒，不超過 3 分鐘
 
   const METERS = {
-    health: { name: '健康', color: '#3cb371', item: 'apple', obs: 'moon', obsName: '熬夜' },
-    work: { name: '工作', color: '#3b82f6', item: 'laptop', obs: 'snail', obsName: '拖延' },
-    joy: { name: '快樂', color: '#f06aa8', item: 'heart', obs: 'cloud', obsName: '壓力' }
+    health: {
+      name: '健康', color: '#38b873',
+      items: [
+        { type: 'apple', name: '蘋果' },
+        { type: 'tea', name: '熱茶' },
+        { type: 'onigiri', name: '飯糰' }
+      ],
+      obs: 'moon', obsName: '熬夜'
+    },
+    work: {
+      name: '工作', color: '#4589f5',
+      items: [
+        { type: 'laptop', name: '筆電' },
+        { type: 'coffee', name: '咖啡' },
+        { type: 'book', name: '好書' }
+      ],
+      obs: 'snail', obsName: '拖延'
+    },
+    joy: {
+      name: '快樂', color: '#f26ca7',
+      items: [
+        { type: 'heart', name: '愛心' },
+        { type: 'cake', name: '蛋糕' },
+        { type: 'sunflower', name: '向日葵' }
+      ],
+      obs: 'cloud', obsName: '壓力'
+    }
   };
   const METER_KEYS = ['health', 'work', 'joy'];
 
+  // 預載療癒系插畫道具圖示（載入完成後自動取代向量備案）
+  const SPRITE_KEYS = ['apple', 'tea', 'onigiri', 'coffee', 'book', 'heart', 'cake', 'sunflower', 'cat'];
+  const SPRITES = {};
+  SPRITE_KEYS.forEach((k) => {
+    const img = new Image();
+    img.onload = () => { if (typeof drawIcons === 'function') drawIcons(); };
+    img.src = 'img/item_' + k + '.png';
+    SPRITES[k] = img;
+  });
+
+  // 療癒暖色調四季場景
   const STAGES = [
-    { age: 18, name: '校園時光', side: '#8fd16a', side2: '#80c45c', road: '#e2825a', line: '#fff3e6', decor: ['tree', 'bush', 'bench', 'tree'] },
-    { age: 23, name: '職場新鮮人', side: '#dfe3e8', side2: '#d0d5dc', road: '#a3aebb', line: '#f3f6f9', decor: ['plant', 'desk', 'cooler', 'plant'] },
-    { age: 35, name: '城市打拚', side: '#bdb6aa', side2: '#afa79a', road: '#5e6773', line: '#f5d76e', decor: ['building', 'lamp', 'building', 'tree'] },
-    { age: 55, name: '樂活熟齡', side: '#a8de8c', side2: '#98d27c', road: '#dcc99e', line: '#fffbe8', decor: ['flower', 'pond', 'bench', 'tree', 'flower'] }
+    { age: 18, name: '校園時光', side: '#9ae086', side2: '#8cd677', road: '#ee9f74', line: '#fff8ee', petal: '#ffb7d5', decor: ['tree', 'sakura', 'bush', 'bench', 'tree'] },
+    { age: 23, name: '職場新鮮人', side: '#dcece2', side2: '#cfe3d7', road: '#bcc7d2', line: '#ffffff', petal: '#fff3b0', decor: ['plant', 'desk', 'cooler', 'plant'] },
+    { age: 35, name: '城市打拚', side: '#e4d2bc', side2: '#d7c3ab', road: '#727c92', line: '#ffe07d', petal: '#ffe29a', decor: ['building', 'lamp', 'building', 'sakura'] },
+    { age: 55, name: '樂活熟齡', side: '#a9e494', side2: '#99d984', road: '#ecd9ae', line: '#fffdf2', petal: '#ffffff', decor: ['flower', 'pond', 'bench', 'sakura', 'flower'] }
+  ];
+
+  // 橫向障礙種類（情勒 / 臨時加班）
+  const SWEEP_TYPES = [
+    { id: 'guilt', name: '情勒', hitText: '被情勒了 -健康 -快樂', dodgeText: '逃離情勒！財富 +' },
+    { id: 'overtime', name: '臨時加班', hitText: '臨時加班 -健康 -快樂', dodgeText: '閃過臨時加班！財富 +' }
   ];
 
   // 四個關卡：難度越高，速度、量表下降、障礙越多，財富計算倍率也越高
   const LEVELS = [
     { id: 'breakfast', name: '街角早餐店', stars: 1, color: '#27ae60', speed: 0.85, decay: 0.8, density: 0.9, obs: 0.85,
-      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 3.0 },
+      distMul: 1, itemVal: 10, balMul: 2, hitLoss: 0, startMeter: 85, sweepWarn: 2.8 },
     { id: 'startup', name: '新創小公司', stars: 2, color: '#3b82f6', speed: 1, decay: 1, density: 1, obs: 1,
-      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.8 },
+      distMul: 1.5, itemVal: 15, balMul: 2, hitLoss: 0, startMeter: 80, sweepWarn: 2.6 },
     { id: 'tech', name: '上市科技公司', stars: 3, color: '#9b59b6', speed: 1.15, decay: 1.15, density: 1.1, obs: 1.15,
-      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.6 },
+      distMul: 2, itemVal: 20, balMul: 3, hitLoss: 30, startMeter: 80, sweepWarn: 2.4 },
     { id: 'global', name: '跨國集團', stars: 4, color: '#e74c3c', speed: 1.3, decay: 1.3, density: 1.2, obs: 1.3,
-      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.4 }
+      distMul: 3, itemVal: 30, balMul: 4, hitLoss: 80, startMeter: 75, sweepWarn: 2.2 }
   ];
   let level = LEVELS[0];
   const bestKey = (lv) => 'runlife_best_' + lv.id;
@@ -93,13 +134,27 @@
   // ================= 遊戲狀態 =================
   let state = 'title'; // title | how | level | count | play | paused | over
   const player = { x: W / 2, y: 600, vx: 0, r: 16, phase: 0, invuln: 0 };
-  let meters, distPx, score, stageIdx, objects, particles, floaters, decor;
+  let meters, distPx, score, stageIdx, objects, particles, floaters, decor, ambients;
   let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
   let pickups, shake, banner, flash, curColors, playTime, scrollY;
-  let nextSweep, sweepTipShown;
+  let nextSweep, sweepIdx;
 
   function colorsOf(st) {
     return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
+  }
+
+  function makeAmbient(randomY) {
+    return {
+      x: rand(0, W),
+      y: randomY ? rand(0, H) : rand(-40, -5),
+      vx: rand(-14, 18),
+      vy: rand(18, 42),
+      size: rand(3.5, 6.5),
+      ang: rand(0, Math.PI * 2),
+      spin: rand(-1.8, 1.8),
+      phase: rand(0, Math.PI * 2),
+      alpha: rand(0.42, 0.72)
+    };
   }
 
   function reset() {
@@ -112,9 +167,11 @@
     particles = [];
     floaters = [];
     decor = [];
+    ambients = [];
+    for (let i = 0; i < 15; i++) ambients.push(makeAmbient(true));
     nextSpawn = 420;
-    nextSweep = 9;
-    sweepTipShown = false;
+    nextSweep = 8.5;
+    sweepIdx = Math.random() < 0.65 ? 0 : 1; // 較高機率先遇到「情勒」，之後輪替
     nextDecor = 0;
     boosting = false;
     wasBoosting = false;
@@ -223,7 +280,7 @@
 
   function spawnRow() {
     const a = age();
-    const count = Math.random() < 0.3 + Math.min(0.35, (a - START_AGE) * 0.005) ? 2 : 1;
+    const count = Math.random() < 0.32 + Math.min(0.35, (a - START_AGE) * 0.005) ? 2 : 1;
     const xs = [];
     for (let i = 0; i < count; i++) {
       let x;
@@ -233,6 +290,7 @@
     }
     const obsChance = Math.min(0.8, (0.4 + Math.min(0.2, (a - START_AGE) * 0.004)) * level.obs);
     let obsInRow = 0;
+    let catInRow = false;
     xs.forEach((x) => {
       // 同一排最多一個障礙，保證一定有路可走
       const isObs = obsInRow === 0 && Math.random() < obsChance;
@@ -241,32 +299,40 @@
         const k = METER_KEYS[(Math.random() * 3) | 0];
         const drift = a >= 35 && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * rand(40, 75 + (a - 35)) : 0;
         objects.push({ kind: 'obs', meter: k, type: METERS[k].obs, x, y: -40, r: 18, vx: drift, t: Math.random() * 6 });
+      } else if (!catInRow && Math.random() < 0.16) {
+        // 特別療癒道具：貓咪（一次補滿三條量表一部分＋雙倍道具財富）
+        catInRow = true;
+        objects.push({ kind: 'cat', meter: 'special', type: 'cat', name: '貓咪', x, y: -40, r: 20, vx: 0, t: Math.random() * 6 });
       } else {
         const k = pickNeededMeter();
-        objects.push({ kind: 'item', meter: k, type: METERS[k].item, x, y: -40, r: 17, vx: 0, t: Math.random() * 6 });
+        const pool = METERS[k].items;
+        const it = pool[(Math.random() * pool.length) | 0];
+        objects.push({ kind: 'item', meter: k, type: it.type, name: it.name, x, y: -40, r: 18, vx: 0, t: Math.random() * 6 });
       }
     });
   }
 
-  // 長度橫跨整條跑道：左右閃躲不掉，只能加速搶先通過；站在遠離來向的一側可以多爭取一點時間
-  const SWEEP_W = ROAD_R - ROAD_L + 20;
-  const SWEEP_H = 26;
-  const SWEEP_VX = 500;
+  // 橫向障礙（情勒 / 臨時加班）：直接從 HUD 正下方側邊滑入視野，無需提前文字提示，看到後再移往另一側並加速即可輕鬆通過
+  const SWEEP_W = ROAD_R - ROAD_L + 16;
+  const SWEEP_H = 30;
   function spawnSweep() {
-    // 不論跑多快，都固定在「不加速就會撞上」的前 sweepWarn 秒出現警告，
-    // 站在跑道中間時，警告後約 1.2～1.8 秒內開始加速就能搶先通過
     const v = baseSpeed();
-    const T = level.sweepWarn;
-    const y0 = player.y - 4 - v * T;
-    const dir = Math.random() < 0.5 ? 1 : -1;      // 1 = 從左往右
-    const h = SWEEP_VX;
-    const x0 = W / 2 - dir * h * T;                // T 秒後正好蓋滿整條跑道
-    objects.push({ kind: 'sweep', meter: 'health', x: x0, y: y0, w: SWEEP_W, hh: SWEEP_H, vx: dir * h, dir, t: 0 });
+    const y0 = 96; // 直接出現在畫面頂部 HUD 正下方，玩家一眼就能看到
+    const visibleDist = Math.max(260, (player.y - 4) - y0);
+    const T = level.sweepWarn; // 從「進入視野」到「抵達主角」的充裕反應時間（2.2～2.8 秒）
+    const targetRelVy = visibleDist / T;
+    const vy = Math.max(0, v - targetRelVy); // 障礙本身也有微幅前進感，讓高速關卡仍留足看到再反應的時間
+    const actualT = visibleDist / (v - vy);
+    const dir = Math.random() < 0.5 ? 1 : -1; // 1 = 從左往右
+    const x0 = dir > 0 ? -SWEEP_W / 2 + 40 : W + SWEEP_W / 2 - 40; // 生成當下前端就已探入畫面內
+    const vx = (W / 2 - x0) / actualT;        // actualT 秒後剛好完整橫跨跑道中央
+    const st = SWEEP_TYPES[sweepIdx % SWEEP_TYPES.length];
+    sweepIdx++;
+    objects.push({
+      kind: 'sweep', sweepType: st, x: x0, y: y0,
+      w: SWEEP_W, hh: SWEEP_H, vx, vy, dir, t: 0
+    });
     Sound.warn();
-    if (!sweepTipShown) {
-      sweepTipShown = true;
-      toast('臨時加班橫衝過整條跑道！往遠離它的一側移動，再加速衝過去！', 3600);
-    }
   }
 
   function updateSweep(o, mult) {
@@ -278,6 +344,7 @@
     const nx = clamp(px, o.x - o.w / 2, o.x + o.w / 2);
     const ny = clamp(py, o.y - o.hh / 2, o.y + o.hh / 2);
     const overlap = (px - nx) * (px - nx) + (py - ny) * (py - ny) < pr * pr;
+    const st = o.sweepType || SWEEP_TYPES[0];
     if (overlap && player.invuln > 0) {
       // 無敵時間內穿過：不扣分，也不算閃過
       o.hit = true;
@@ -287,11 +354,11 @@
       meters.joy = Math.max(0, meters.joy - 16);
       player.invuln = 1.0;
       shake = 0.35;
-      flash = 0.3;
+      flash = 0.28;
       Sound.hit();
       if (navigator.vibrate) { try { navigator.vibrate(120); } catch (e) { /* 忽略 */ } }
-      burst(px, py, '#f5b800', 14);
-      floaters.push({ text: '臨時加班 -健康 -快樂', x: clamp(px, 110, W - 110), y: py - 30, t: 0, color: '#e23d3d' });
+      burst(px, py, st.id === 'guilt' ? '#a855f7' : '#f5b800', 14);
+      floaters.push({ text: st.hitText, x: clamp(px, 110, W - 110), y: py - 30, t: 0, color: '#e23d3d' });
       if (level.hitLoss > 0 && score > 0) {
         const loss = Math.min(score, level.hitLoss);
         score -= loss;
@@ -303,7 +370,8 @@
       const bonus = level.itemVal * 2 * mult;
       score += bonus;
       Sound.dodge();
-      floaters.push({ text: '閃過臨時加班！財富 +' + bonus, x: W / 2, y: py - 40, t: 0, color: '#e08a00', big: true });
+      burst(px, py - 10, '#ffd166', 10, 'star');
+      floaters.push({ text: st.dodgeText + bonus, x: W / 2, y: py - 40, t: 0, color: '#e08a00', big: true });
     }
   }
 
@@ -475,11 +543,25 @@
     player.phase += dt * speed * 0.035;
   }
 
+  function updateAmbients(dt, speed) {
+    const extraY = speed * 0.08;
+    for (const a of ambients) {
+      a.phase += dt * 1.8;
+      a.x += (a.vx + Math.sin(a.phase) * 14) * dt;
+      a.y += (a.vy + extraY) * dt;
+      a.ang += a.spin * dt;
+      if (a.y > H + 20 || a.x < -30 || a.x > W + 30) {
+        Object.assign(a, makeAmbient(false));
+      }
+    }
+  }
+
   function update(dt) {
     if (state === 'title' || state === 'how' || state === 'level') {
       scrollWorld(150 * dt);
       updatePlayerAnim(dt, 150);
       updateColors(dt);
+      updateAmbients(dt, 150);
       return;
     }
     if (state === 'count') {
@@ -490,6 +572,7 @@
       if (gyroLive()) gyro.baseBeta = gyro.beta;
       updateControls(dt);
       updatePlayerAnim(dt, 60);
+      updateAmbients(dt, 60);
       if (countdown <= 0) {
         Sound.count(true);
         state = 'play';
@@ -513,6 +596,7 @@
     scrollWorld(dy);
     updatePlayerAnim(dt, speed);
     updateColors(dt);
+    updateAmbients(dt, speed);
 
     // 量表隨時間下降
     const a = age();
@@ -548,15 +632,20 @@
     nextSweep -= dt;
     if (nextSweep <= 0) {
       spawnSweep();
-      nextSweep = rand(8, 13) / level.density;
+      nextSweep = rand(9, 14) / level.density;
     }
 
     // 物件移動與碰撞
     if (player.invuln > 0) player.invuln -= dt;
     for (const o of objects) {
-      o.y += dy;
       o.t += dt;
-      if (o.kind === 'sweep') { o.dtLast = dt; updateSweep(o, mult); continue; }
+      if (o.kind === 'sweep') {
+        o.y += dy - (o.vy || 0) * dt;
+        o.dtLast = dt;
+        updateSweep(o, mult);
+        continue;
+      }
+      o.y += dy;
       if (o.vx) {
         o.x += o.vx * dt;
         if (o.x < ROAD_L + o.r) { o.x = ROAD_L + o.r; o.vx = -o.vx; }
@@ -566,7 +655,19 @@
       const dx = o.x - player.x;
       const dyy = o.y - (player.y - 4);
       const d2 = dx * dx + dyy * dyy;
-      if (o.kind === 'item') {
+      if (o.kind === 'cat') {
+        const rr = o.r + player.r + 8;
+        if (d2 < rr * rr) {
+          o.dead = true;
+          for (const mk of METER_KEYS) meters[mk] = Math.min(100, meters[mk] + 14);
+          score += level.itemVal * 2 * mult;
+          pickups++;
+          Sound.pick('cat');
+          burst(o.x, o.y, '#ff85a2', 10, 'heart');
+          burst(o.x, o.y, '#ffd166', 10, 'star');
+          floaters.push({ text: '嚕到貓咪！全量表++', x: clamp(o.x, 108, W - 108), y: o.y - 12, t: 0, color: '#e67e22', big: true });
+        }
+      } else if (o.kind === 'item') {
         const rr = o.r + player.r + 6;
         if (d2 < rr * rr) {
           o.dead = true;
@@ -574,8 +675,9 @@
           score += level.itemVal * mult;
           pickups++;
           Sound.pick(o.type);
-          burst(o.x, o.y, METERS[o.meter].color, 10);
-          floaters.push({ text: '+' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: METERS[o.meter].color });
+          burst(o.x, o.y, METERS[o.meter].color, 10, o.meter === 'joy' ? 'heart' : 'star');
+          const label = (o.name ? o.name + ' ' : '') + '+' + METERS[o.meter].name;
+          floaters.push({ text: label, x: clamp(o.x, 78, W - 78), y: o.y - 10, t: 0, color: METERS[o.meter].color });
         }
       } else if (player.invuln <= 0) {
         const rr = o.r + player.r - 6;
@@ -587,12 +689,12 @@
           flash = 0.25;
           Sound.hit();
           if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) { /* 忽略 */ } }
-          burst(o.x, o.y, '#555', 12);
-          floaters.push({ text: METERS[o.meter].obsName + ' -' + METERS[o.meter].name, x: o.x, y: o.y - 10, t: 0, color: '#e23d3d' });
+          burst(o.x, o.y, '#6b7280', 12);
+          floaters.push({ text: METERS[o.meter].obsName + ' -' + METERS[o.meter].name, x: clamp(o.x, 82, W - 82), y: o.y - 10, t: 0, color: '#e23d3d' });
           if (level.hitLoss > 0 && score > 0) {
             const loss = Math.min(score, level.hitLoss);
             score -= loss;
-            floaters.push({ text: '財富 -' + Math.ceil(loss), x: o.x, y: o.y + 14, t: 0, color: '#e23d3d' });
+            floaters.push({ text: '財富 -' + Math.ceil(loss), x: clamp(o.x, 82, W - 82), y: o.y + 14, t: 0, color: '#e23d3d' });
           }
         }
       }
@@ -653,11 +755,14 @@
     boosting = state === 'play' && boost;
   }
 
-  function burst(x, y, color, n) {
+  function burst(x, y, color, n, shape) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = rand(60, 180);
-      particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rand(0.35, 0.6), color, r: rand(2, 4.5) });
+      const s = rand(55, 175);
+      particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        t: 0, life: rand(0.38, 0.68), color, r: rand(2.4, 5.2), shape: shape || 'circle'
+      });
     }
   }
 
@@ -672,11 +777,56 @@
     c.closePath();
   }
 
+  function drawSprite(c, key, x, y, size) {
+    const img = SPRITES[key];
+    if (img && img.complete && img.naturalWidth > 0) {
+      c.drawImage(img, x - size / 2, y - size / 2, size, size);
+      return true;
+    }
+    return false;
+  }
+
+  function drawMiniHeart(c, x, y, r) {
+    c.beginPath();
+    c.moveTo(x, y + r * 0.75);
+    c.bezierCurveTo(x - r * 1.2, y - r * 0.1, x - r * 0.55, y - r * 1.0, x, y - r * 0.35);
+    c.bezierCurveTo(x + r * 0.55, y - r * 1.0, x + r * 1.2, y - r * 0.1, x, y + r * 0.75);
+    c.fill();
+  }
+
+  function drawMiniStar(c, x, y, r) {
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const rr = i % 2 === 0 ? r : r * 0.36;
+      const a = i * Math.PI / 4;
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+    c.fill();
+  }
+
   const Draw = {
     sweep(c, x, y, r) {
-      drawSweepBody(c, x, y, r * 2.8, r * 0.95, 0);
+      drawSweepBody(c, x, y, r * 2.8, r * 0.95, 0, SWEEP_TYPES[0], x, 1);
+    },
+    cat(c, x, y, r) {
+      if (drawSprite(c, 'cat', x, y, r * 2.45)) return;
+      // 向量備案：微笑橘白貓
+      c.fillStyle = '#ffaa55';
+      c.beginPath(); c.moveTo(x - r * 0.75, y - r * 0.2); c.lineTo(x - r * 0.65, y - r * 0.95); c.lineTo(x - r * 0.15, y - r * 0.58); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(x + r * 0.75, y - r * 0.2); c.lineTo(x + r * 0.65, y - r * 0.95); c.lineTo(x + r * 0.15, y - r * 0.58); c.closePath(); c.fill();
+      c.beginPath(); c.arc(x, y + r * 0.05, r * 0.8, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fff5e6';
+      c.beginPath(); c.ellipse(x, y + r * 0.28, r * 0.52, r * 0.4, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#5c4033';
+      c.beginPath(); c.arc(x - r * 0.28, y - r * 0.02, r * 0.1, 0, Math.PI * 2); c.arc(x + r * 0.28, y - r * 0.02, r * 0.1, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ff8fa3';
+      c.beginPath(); c.arc(x, y + r * 0.15, r * 0.1, 0, Math.PI * 2); c.fill();
     },
     apple(c, x, y, r) {
+      if (drawSprite(c, 'apple', x, y, r * 2.25)) return;
       c.fillStyle = '#e8453c';
       c.beginPath();
       c.arc(x - r * 0.32, y + r * 0.08, r * 0.62, 0, Math.PI * 2);
@@ -689,34 +839,101 @@
       c.fillStyle = '#4caf50';
       c.beginPath(); c.ellipse(x + r * 0.32, y - r * 0.72, r * 0.3, r * 0.14, -0.5, 0, Math.PI * 2); c.fill();
     },
+    tea(c, x, y, r) {
+      if (drawSprite(c, 'tea', x, y, r * 2.25)) return;
+      c.fillStyle = '#d7ead0';
+      roundRect(c, x - r * 0.65, y - r * 0.3, r * 1.15, r * 0.95, r * 0.32); c.fill();
+      c.strokeStyle = '#8b6f5c'; c.lineWidth = r * 0.12;
+      c.beginPath(); c.arc(x + r * 0.52, y + r * 0.15, r * 0.28, -Math.PI * 0.5, Math.PI * 0.5); c.stroke();
+      c.fillStyle = '#74b85e';
+      c.beginPath(); c.ellipse(x - r * 0.08, y - r * 0.22, r * 0.46, r * 0.16, 0, 0, Math.PI * 2); c.fill();
+    },
+    onigiri(c, x, y, r) {
+      if (drawSprite(c, 'onigiri', x, y, r * 2.25)) return;
+      c.fillStyle = '#fffcf5';
+      c.strokeStyle = '#8b6f5c'; c.lineWidth = r * 0.1;
+      c.beginPath();
+      c.moveTo(x, y - r * 0.82);
+      c.quadraticCurveTo(x + r * 0.95, y + r * 0.45, x + r * 0.65, y + r * 0.72);
+      c.lineTo(x - r * 0.65, y + r * 0.72);
+      c.quadraticCurveTo(x - r * 0.95, y + r * 0.45, x, y - r * 0.82);
+      c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#2d4739';
+      roundRect(c, x - r * 0.34, y + r * 0.25, r * 0.68, r * 0.48, r * 0.08); c.fill();
+    },
     laptop(c, x, y, r) {
-      c.fillStyle = '#3d4451';
-      roundRect(c, x - r * 0.85, y - r * 0.75, r * 1.7, r * 1.1, r * 0.12); c.fill();
-      c.fillStyle = '#7cc4ff';
-      roundRect(c, x - r * 0.7, y - r * 0.62, r * 1.4, r * 0.84, r * 0.06); c.fill();
-      c.fillStyle = '#ffffff';
-      c.fillRect(x - r * 0.55, y - r * 0.48, r * 0.7, r * 0.1);
-      c.fillRect(x - r * 0.55, y - r * 0.3, r * 1.0, r * 0.1);
-      c.fillRect(x - r * 0.55, y - r * 0.12, r * 0.5, r * 0.1);
-      c.fillStyle = '#8a93a3';
-      roundRect(c, x - r * 1.0, y + r * 0.35, r * 2.0, r * 0.32, r * 0.12); c.fill();
+      // 柔和療癒配色的微笑筆電，與插畫風格一致
+      c.fillStyle = '#8aa8d6';
+      c.strokeStyle = '#6c584c';
+      c.lineWidth = Math.max(1.5, r * 0.09);
+      roundRect(c, x - r * 0.82, y - r * 0.74, r * 1.64, r * 1.08, r * 0.16);
+      c.fill(); c.stroke();
+      c.fillStyle = '#d9f0ff';
+      roundRect(c, x - r * 0.66, y - r * 0.6, r * 1.32, r * 0.8, r * 0.1);
+      c.fill();
+      // 可愛小笑臉
+      c.fillStyle = '#5c4033';
+      c.beginPath(); c.arc(x - r * 0.22, y - r * 0.24, r * 0.08, 0, Math.PI * 2); c.arc(x + r * 0.22, y - r * 0.24, r * 0.08, 0, Math.PI * 2); c.fill();
+      c.fillStyle = 'rgba(255,143,163,0.65)';
+      c.beginPath(); c.arc(x - r * 0.36, y - r * 0.12, r * 0.09, 0, Math.PI * 2); c.arc(x + r * 0.36, y - r * 0.12, r * 0.09, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#5c4033'; c.lineWidth = Math.max(1.2, r * 0.08); c.lineCap = 'round';
+      c.beginPath(); c.arc(x, y - r * 0.18, r * 0.13, 0.2, Math.PI - 0.2); c.stroke();
+      // 鍵盤底座
+      c.fillStyle = '#b9cce8';
+      c.strokeStyle = '#6c584c'; c.lineWidth = Math.max(1.4, r * 0.08);
+      roundRect(c, x - r * 0.98, y + r * 0.32, r * 1.96, r * 0.32, r * 0.14);
+      c.fill(); c.stroke();
+    },
+    coffee(c, x, y, r) {
+      if (drawSprite(c, 'coffee', x, y, r * 2.25)) return;
+      c.fillStyle = '#f6eadb';
+      roundRect(c, x - r * 0.5, y - r * 0.4, r * 1.0, r * 1.15, r * 0.18); c.fill();
+      c.fillStyle = '#c89b6e';
+      c.fillRect(x - r * 0.5, y - r * 0.05, r * 1.0, r * 0.45);
+      c.fillStyle = '#fff';
+      roundRect(c, x - r * 0.6, y - r * 0.65, r * 1.2, r * 0.28, r * 0.12); c.fill();
+    },
+    book(c, x, y, r) {
+      if (drawSprite(c, 'book', x, y, r * 2.25)) return;
+      c.fillStyle = '#7db5e8';
+      roundRect(c, x - r * 0.62, y - r * 0.72, r * 1.24, r * 1.42, r * 0.16); c.fill();
+      c.fillStyle = '#fff5d6';
+      c.fillRect(x - r * 0.48, y + r * 0.42, r * 0.96, r * 0.18);
+      c.fillStyle = '#f6b93b';
+      c.fillRect(x - r * 0.35, y + r * 0.48, r * 0.16, r * 0.35);
     },
     heart(c, x, y, r) {
-      c.fillStyle = '#ff5fa2';
-      c.beginPath();
-      c.moveTo(x, y + r * 0.8);
-      c.bezierCurveTo(x - r * 1.3, y - r * 0.1, x - r * 0.6, y - r * 1.1, x, y - r * 0.4);
-      c.bezierCurveTo(x + r * 0.6, y - r * 1.1, x + r * 1.3, y - r * 0.1, x, y + r * 0.8);
-      c.fill();
+      if (drawSprite(c, 'heart', x, y, r * 2.2)) return;
+      c.fillStyle = '#ff6fa8';
+      drawMiniHeart(c, x, y, r);
       c.fillStyle = 'rgba(255,255,255,0.5)';
       c.beginPath(); c.ellipse(x - r * 0.42, y - r * 0.35, r * 0.14, r * 0.22, -0.6, 0, Math.PI * 2); c.fill();
     },
+    cake(c, x, y, r) {
+      if (drawSprite(c, 'cake', x, y, r * 2.25)) return;
+      c.fillStyle = '#fff3d6';
+      roundRect(c, x - r * 0.7, y - r * 0.2, r * 1.4, r * 0.9, r * 0.14); c.fill();
+      c.fillStyle = '#ff7aa2';
+      c.fillRect(x - r * 0.7, y + r * 0.16, r * 1.4, r * 0.16);
+      c.fillStyle = '#e8453c';
+      c.beginPath(); c.arc(x, y - r * 0.4, r * 0.3, 0, Math.PI * 2); c.fill();
+    },
+    sunflower(c, x, y, r) {
+      if (drawSprite(c, 'sunflower', x, y, r * 2.28)) return;
+      c.fillStyle = '#ffd147';
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI * 2 / 10;
+        c.beginPath(); c.ellipse(x + Math.cos(a) * r * 0.56, y + Math.sin(a) * r * 0.56, r * 0.28, r * 0.15, a, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = '#9c6644';
+      c.beginPath(); c.arc(x, y, r * 0.42, 0, Math.PI * 2); c.fill();
+    },
     moon(c, x, y, r) {
-      c.fillStyle = '#2b2f5a';
+      c.fillStyle = '#383d6e';
       c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#ffd95a';
+      c.fillStyle = '#ffe066';
       c.beginPath(); c.arc(x - r * 0.1, y + r * 0.05, r * 0.62, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#2b2f5a';
+      c.fillStyle = '#383d6e';
       c.beginPath(); c.arc(x + r * 0.18, y - r * 0.12, r * 0.52, 0, Math.PI * 2); c.fill();
       c.fillStyle = '#ffffff';
       c.font = 'bold ' + (r * 0.55) + 'px sans-serif';
@@ -745,7 +962,7 @@
       c.stroke();
     },
     cloud(c, x, y, r) {
-      c.fillStyle = '#6b7280';
+      c.fillStyle = '#737b8c';
       c.beginPath();
       c.arc(x - r * 0.5, y, r * 0.5, 0, Math.PI * 2);
       c.arc(x + r * 0.5, y, r * 0.5, 0, Math.PI * 2);
@@ -765,17 +982,22 @@
     }
   };
 
-  function drawSweepBody(c, cx, cy, w, h, t) {
-    // 黃黑相間的推車隊伍，中間掛著「臨時加班」牌子
+  function drawSweepBody(c, cx, cy, w, h, t, sweepType, labelX, dir) {
+    const st = sweepType || SWEEP_TYPES[0];
+    const isGuilt = st.id === 'guilt';
+    const r = Math.min(11, h * 0.4);
     c.save();
-    c.fillStyle = 'rgba(0,0,0,0.18)';
-    roundRect(c, cx - w / 2 + 4, cy - h / 2 + 6, w, h, 8); c.fill();
-    roundRect(c, cx - w / 2, cy - h / 2, w, h, 8);
-    c.fillStyle = '#ffcc2e';
+    // 柔和陰影
+    c.fillStyle = 'rgba(60, 38, 66, 0.2)';
+    roundRect(c, cx - w / 2 + 3, cy - h / 2 + 5, w, h, r); c.fill();
+
+    // 主體與斜條紋
+    roundRect(c, cx - w / 2, cy - h / 2, w, h, r);
+    c.fillStyle = isGuilt ? '#d8b4fe' : '#ffd152';
     c.fill();
     c.clip();
-    c.fillStyle = '#2b2d42';
-    for (let sx = -w; sx < w; sx += 22) {
+    c.fillStyle = isGuilt ? '#7e22ce' : '#3a3d56';
+    for (let sx = -w; sx < w; sx += 24) {
       c.beginPath();
       c.moveTo(cx + sx, cy + h / 2);
       c.lineTo(cx + sx + 11, cy + h / 2);
@@ -784,102 +1006,159 @@
       c.closePath();
       c.fill();
     }
+    // 頂部柔和反光
+    c.fillStyle = 'rgba(255,255,255,0.22)';
+    c.fillRect(cx - w / 2, cy - h / 2, w, h * 0.34);
     c.restore();
-    // 輪子
-    c.fillStyle = '#2b2d42';
-    const step = w / 4;
-    for (let i = 0; i < 4; i++) {
-      const wx = cx - w / 2 + step * (i + 0.5);
-      c.beginPath(); c.arc(wx, cy - h / 2 - 1, 3.5, 0, Math.PI * 2); c.arc(wx, cy + h / 2 + 1, 3.5, 0, Math.PI * 2); c.fill();
+
+    // 外框
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2.2;
+    roundRect(c, cx - w / 2, cy - h / 2, w, h, r);
+    c.stroke();
+
+    // 前端方向箭頭（進入畫面第一瞬間就能一眼看出前進方向）
+    if (dir) {
+      const noseX = dir > 0 ? cx + w / 2 - 14 : cx - w / 2 + 14;
+      c.fillStyle = '#ffffff';
+      c.font = '900 ' + Math.round(h * 0.58) + 'px sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(dir > 0 ? '»' : '«', noseX, cy);
     }
-    // 牌子
-    const lw = Math.min(w * 0.6, 86);
-    c.fillStyle = '#e23d3d';
-    roundRect(c, cx - lw / 2, cy - h * 0.36, lw, h * 0.72, 6); c.fill();
+
+    // 情勒加上可愛又欠揍的小淚珠／氣泡點綴，加班則是小輪子
+    if (isGuilt) {
+      const bob = Math.sin(t * 7) * 1.5;
+      c.fillStyle = '#a855f7';
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 1.5;
+      const step = w / 4;
+      for (let i = 0; i < 4; i++) {
+        const wx = cx - w / 2 + step * (i + 0.5);
+        c.beginPath(); c.arc(wx, cy - h / 2 - 2 + (i % 2 ? bob : -bob), 4, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+    } else {
+      c.fillStyle = '#3a3d56';
+      const step = w / 4;
+      for (let i = 0; i < 4; i++) {
+        const wx = cx - w / 2 + step * (i + 0.5);
+        c.beginPath(); c.arc(wx, cy - h / 2 - 1, 3.5, 0, Math.PI * 2); c.arc(wx, cy + h / 2 + 1, 3.5, 0, Math.PI * 2); c.fill();
+      }
+    }
+
+    // 名稱牌子（自動停留在可見區段，剛進畫面就看得清楚是「情勒」或「臨時加班」）
+    const lw = isGuilt ? Math.min(w * 0.55, 76) : Math.min(w * 0.62, 92);
+    const lx = typeof labelX === 'number' ? labelX : cx;
+    c.fillStyle = isGuilt ? '#9333ea' : '#e24444';
+    roundRect(c, lx - lw / 2, cy - h * 0.4, lw, h * 0.8, 7); c.fill();
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 1.6;
+    c.stroke();
     c.fillStyle = '#ffffff';
-    c.font = '900 ' + Math.round(h * 0.45) + 'px sans-serif';
+    c.font = '900 ' + Math.round(h * 0.48) + 'px sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('臨時加班', cx, cy + 1);
+    c.fillText(st.name, lx, cy + 1);
   }
 
   function drawSweep(o) {
     const left = o.x - o.w / 2;
     const right = o.x + o.w / 2;
-    const offscreen = right < 0 || left > W;
-    const blink = Math.floor(o.t * 8) % 2 === 0;
-    if (state !== 'over' && !o.passed && !o.hit && (right < ROAD_L || left > ROAD_R)) {
-      // 還沒衝進跑道：整排畫紅色虛線警告
-      ctx.save();
-      ctx.globalAlpha = blink ? 0.75 : 0.35;
-      ctx.strokeStyle = '#e23d3d';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([14, 10]);
-      ctx.beginPath(); ctx.moveTo(ROAD_L, o.y); ctx.lineTo(ROAD_R, o.y); ctx.stroke();
-      ctx.restore();
+    if (right < -10 || left > W + 10) return;
+    const st = o.sweepType || SWEEP_TYPES[0];
+    const isGuilt = st.id === 'guilt';
+
+    // 障礙正前方畫一條柔和的虛線軌跡（純視覺提示，無提前文字）
+    if (state !== 'over' && !o.passed && !o.hit) {
+      const nose = o.dir > 0 ? right : left;
+      const targetX = o.dir > 0 ? ROAD_R : ROAD_L;
+      if ((o.dir > 0 && nose < ROAD_R) || (o.dir < 0 && nose > ROAD_L)) {
+        ctx.save();
+        ctx.globalAlpha = 0.45 + Math.sin(o.t * 10) * 0.15;
+        ctx.strokeStyle = isGuilt ? '#a855f7' : '#f59e0b';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(clamp(nose, ROAD_L, ROAD_R), o.y);
+        ctx.lineTo(targetX, o.y);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
-    if (offscreen) return;
-    // 速度線
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-    ctx.lineWidth = 3;
+
+    // 尾端速度線
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     const tail = o.dir > 0 ? left : right;
     for (let i = -1; i <= 1; i++) {
-      const len = 18 + (Math.floor(o.t * 20 + i) % 3) * 6;
+      const len = 14 + (Math.floor(o.t * 18 + i) % 3) * 5;
       ctx.beginPath();
-      ctx.moveTo(tail - o.dir * 6, o.y + i * 9);
-      ctx.lineTo(tail - o.dir * (6 + len), o.y + i * 9);
+      ctx.moveTo(tail - o.dir * 5, o.y + i * 8);
+      ctx.lineTo(tail - o.dir * (5 + len), o.y + i * 8);
       ctx.stroke();
     }
-    drawSweepBody(ctx, o.x, o.y, o.w, o.hh, o.t);
-  }
 
-  // 臨時加班還在畫面外時的「!」警告，畫在 HUD 之上、跑道內側，避開分數面板與右上角按鈕
-  function drawSweepWarnings() {
-    for (const o of objects) {
-      if (o.kind !== 'sweep' || o.passed || o.hit) continue;
-      if (!(o.x + o.w / 2 < 0 || o.x - o.w / 2 > W)) continue;
-      const blink = Math.floor(o.t * 8) % 2 === 0;
-      const ey = Math.max(o.y, 150);
-      const ex = o.dir > 0 ? ROAD_L + 24 : ROAD_R - 24;
-      ctx.fillStyle = blink ? '#e23d3d' : '#ff7a3d';
-      ctx.beginPath(); ctx.arc(ex, ey, 18, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 24px sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('!', ex, ey + 1);
-      const lx = o.dir > 0 ? ex + 26 : ex - 26;
-      ctx.textAlign = o.dir > 0 ? 'left' : 'right';
-      ctx.font = '900 15px sans-serif';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeText('臨時加班衝過來！', lx, ey);
-      ctx.fillStyle = '#e23d3d';
-      ctx.fillText('臨時加班衝過來！', lx, ey);
-    }
+    // 讓牌子優先停留在畫面內可見的那一段，剛探頭就看得到「情勒」或「臨時加班」
+    const lw = isGuilt ? 76 : 92;
+    const pad = lw / 2 + 22;
+    const barMin = left + pad;
+    const barMax = right - pad;
+    const visMin = Math.max(barMin, 16 + lw / 2);
+    const visMax = Math.min(barMax, W - 16 - lw / 2);
+    const labelX = visMin <= visMax ? clamp(o.x, visMin, visMax) : clamp(o.x, barMin, barMax);
+    drawSweepBody(ctx, o.x, o.y, o.w, o.hh, o.t, st, labelX, o.dir);
   }
 
   function drawObject(o) {
     if (o.kind === 'sweep') { drawSweep(o); return; }
-    const bob = Math.sin(o.t * 4) * 2.5;
-    const color = METERS[o.meter].color;
-    // 影子
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r + 4, o.r * 0.8, 5, 0, 0, Math.PI * 2); ctx.fill();
-    if (o.kind === 'item') {
-      ctx.fillStyle = color + '40';
-      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 6 + Math.sin(o.t * 6) * 2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2.5;
+    const bob = Math.sin(o.t * 4) * 2.8;
+    // 柔和影子
+    ctx.fillStyle = 'rgba(85, 58, 42, 0.14)';
+    ctx.beginPath(); ctx.ellipse(o.x, o.y + o.r + 5, o.r * 0.82, 5, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (o.kind === 'cat') {
+      // 療癒貓咪專屬暖金粉光環 + 漂浮小愛心
+      const pulse = Math.sin(o.t * 5.5) * 2.5;
+      ctx.save();
+      const grad = ctx.createRadialGradient(o.x, o.y + bob, 4, o.x, o.y + bob, o.r + 12 + pulse);
+      grad.addColorStop(0, 'rgba(255, 245, 200, 0.95)');
+      grad.addColorStop(0.65, 'rgba(255, 198, 128, 0.58)');
+      grad.addColorStop(1, 'rgba(255, 175, 204, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 12 + pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 252, 242, 0.88)';
+      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffae42';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
-      Draw[o.type](ctx, o.x, o.y + bob, o.r * 0.85);
+      ctx.restore();
+      Draw.cat(ctx, o.x, o.y + bob, o.r * 0.92);
+      // 圍繞的小愛心閃爍
+      ctx.fillStyle = '#ff7aa2';
+      drawMiniHeart(ctx, o.x + o.r * 0.95, o.y + bob - o.r * 0.72 + Math.sin(o.t * 7) * 2, 4.2);
+      return;
+    }
+
+    const color = METERS[o.meter].color;
+    if (o.kind === 'item') {
+      // 柔和粉彩光暈圓底（讓玩家一眼就對應顏色與量表）
+      const pulse = Math.sin(o.t * 5) * 1.8;
+      ctx.fillStyle = color + '30';
+      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 7 + pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 253, 249, 0.84)';
+      ctx.beginPath(); ctx.arc(o.x, o.y + bob, o.r + 2.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      Draw[o.type](ctx, o.x, o.y + bob, o.r * 0.86);
     } else {
       Draw[o.type](ctx, o.x, o.y + bob, o.r * 1.05);
       // 名稱標籤
       const label = METERS[o.meter].obsName;
       ctx.font = 'bold 12px sans-serif';
-      const tw = ctx.measureText(label).width + 10;
-      ctx.fillStyle = 'rgba(226,61,61,0.9)';
+      const tw = ctx.measureText(label).width + 12;
+      ctx.fillStyle = 'rgba(226, 68, 68, 0.92)';
       roundRect(ctx, o.x - tw / 2, o.y + o.r + 6, tw, 17, 8); ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -895,99 +1174,126 @@
     const c = ctx;
     switch (d.type) {
       case 'tree':
-        c.fillStyle = 'rgba(0,0,0,0.15)';
+        c.fillStyle = 'rgba(70, 95, 55, 0.14)';
         c.beginPath(); c.ellipse(x + 4, y + 6, 18 * s, 14 * s, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#3f9a4a';
+        c.fillStyle = '#4eb05b';
         c.beginPath(); c.arc(x, y, 17 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#56b862';
+        c.fillStyle = '#6ec979';
         c.beginPath(); c.arc(x - 4 * s, y - 4 * s, 11 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#7fd38a';
-        c.beginPath(); c.arc(x - 6 * s, y - 7 * s, 4 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#a2e3a8';
+        c.beginPath(); c.arc(x - 6 * s, y - 7 * s, 4.5 * s, 0, Math.PI * 2); c.fill();
+        break;
+      case 'sakura':
+        // 粉嫩療癒櫻花樹
+        c.fillStyle = 'rgba(120, 70, 85, 0.14)';
+        c.beginPath(); c.ellipse(x + 4, y + 6, 19 * s, 15 * s, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#f9a8c9';
+        c.beginPath();
+        c.arc(x - 6 * s, y + 2 * s, 12 * s, 0, Math.PI * 2);
+        c.arc(x + 6 * s, y + 2 * s, 12 * s, 0, Math.PI * 2);
+        c.arc(x, y - 5 * s, 14 * s, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffc7de';
+        c.beginPath(); c.arc(x - 4 * s, y - 5 * s, 9 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff0f6';
+        c.beginPath(); c.arc(x - 6 * s, y - 8 * s, 4 * s, 0, Math.PI * 2); c.arc(x + 5 * s, y - 2 * s, 2.5 * s, 0, Math.PI * 2); c.fill();
         break;
       case 'bush':
-        c.fillStyle = '#4aa956';
+        c.fillStyle = '#5bb866';
         c.beginPath();
         c.arc(x - 7 * s, y, 8 * s, 0, Math.PI * 2);
         c.arc(x + 7 * s, y, 8 * s, 0, Math.PI * 2);
         c.arc(x, y - 5 * s, 9 * s, 0, Math.PI * 2);
         c.fill();
-        c.fillStyle = '#f7d046';
-        c.beginPath(); c.arc(x - 3, y - 4, 2, 0, Math.PI * 2); c.arc(x + 6, y + 1, 2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffe066';
+        c.beginPath(); c.arc(x - 4, y - 4, 2.4, 0, Math.PI * 2); c.arc(x + 6, y + 1, 2.2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffb3d1';
+        c.beginPath(); c.arc(x + 2, y - 6, 2.2, 0, Math.PI * 2); c.fill();
         break;
       case 'bench':
-        c.fillStyle = '#9b6a3e';
+        c.fillStyle = 'rgba(80, 55, 35, 0.14)';
+        roundRect(c, x - 4 * s, y - 16 * s, 12 * s, 36 * s, 3); c.fill();
+        c.fillStyle = '#b47c4c';
         roundRect(c, x - 6 * s, y - 18 * s, 12 * s, 36 * s, 3); c.fill();
-        c.fillStyle = '#c38b55';
+        c.fillStyle = '#d9a46f';
         for (let i = -2; i <= 2; i++) c.fillRect(x - 6 * s, y + i * 7 * s - 1, 12 * s, 2.5);
         break;
       case 'plant':
-        c.fillStyle = '#c96f3b';
+        c.fillStyle = '#d98452';
         c.beginPath(); c.arc(x, y, 10 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#3f9a4a';
+        c.fillStyle = '#4eb05b';
         for (let i = 0; i < 6; i++) {
           const a = i * Math.PI / 3 + d.seed * 3;
           c.beginPath(); c.ellipse(x + Math.cos(a) * 8 * s, y + Math.sin(a) * 8 * s, 7 * s, 3.5 * s, a, 0, Math.PI * 2); c.fill();
         }
         break;
       case 'desk':
-        c.fillStyle = '#d8b98c';
-        roundRect(c, x - 16 * s, y - 22 * s, 32 * s, 44 * s, 4); c.fill();
-        c.fillStyle = '#2f3542';
-        c.fillRect(x - 3 * s, y - 12 * s, 6 * s, 20 * s);
+        c.fillStyle = '#e5c89f';
+        roundRect(c, x - 16 * s, y - 22 * s, 32 * s, 44 * s, 5); c.fill();
+        c.fillStyle = '#5c6b7a';
+        roundRect(c, x - 4 * s, y - 12 * s, 7 * s, 20 * s, 2); c.fill();
         c.fillStyle = '#ffffff';
-        c.fillRect(x + 5 * s, y + 8 * s, 8 * s, 10 * s);
+        roundRect(c, x + 5 * s, y + 6 * s, 8 * s, 10 * s, 2); c.fill();
+        c.fillStyle = '#f28482';
+        c.beginPath(); c.arc(x + 8 * s, y - 10 * s, 3.2 * s, 0, Math.PI * 2); c.fill();
         break;
       case 'cooler':
-        c.fillStyle = '#e9edf2';
-        roundRect(c, x - 10 * s, y - 10 * s, 20 * s, 20 * s, 4); c.fill();
-        c.fillStyle = '#6ec1ff';
+        c.fillStyle = '#f4f7fa';
+        roundRect(c, x - 10 * s, y - 10 * s, 20 * s, 20 * s, 5); c.fill();
+        c.fillStyle = '#7ec8ff';
         c.beginPath(); c.arc(x, y, 7 * s, 0, Math.PI * 2); c.fill();
         break;
       case 'building': {
         const w = 40;
         const h = 60 * s;
         const bx = d.left ? 4 : W - 4 - w;
-        c.fillStyle = 'rgba(0,0,0,0.2)';
-        c.fillRect(bx + 4, y - h / 2 + 6, w, h);
-        c.fillStyle = d.seed < 0.5 ? '#8f9bb0' : '#a99c8c';
-        c.fillRect(bx, y - h / 2, w, h);
-        c.fillStyle = 'rgba(255,255,255,0.25)';
-        c.fillRect(bx + 4, y - h / 2 + 4, w - 8, h - 8);
-        c.fillStyle = '#6b7385';
-        c.fillRect(bx + 8, y - 8, 10, 8);
-        c.fillRect(bx + 22, y + 6, 10, 8);
+        c.fillStyle = 'rgba(65, 50, 45, 0.16)';
+        roundRect(c, bx + 4, y - h / 2 + 5, w, h, 4); c.fill();
+        c.fillStyle = d.seed < 0.5 ? '#a4adc2' : '#c9b7a5';
+        roundRect(c, bx, y - h / 2, w, h, 4); c.fill();
+        c.fillStyle = 'rgba(255,250,242,0.3)';
+        roundRect(c, bx + 4, y - h / 2 + 4, w - 8, h - 8, 3); c.fill();
+        // 暖色系窗戶燈光
+        c.fillStyle = '#ffe9a8';
+        roundRect(c, bx + 8, y - 10, 10, 8, 2); c.fill();
+        roundRect(c, bx + 22, y + 6, 10, 8, 2); c.fill();
         break;
       }
       case 'lamp':
-        c.fillStyle = 'rgba(255,230,140,0.35)';
-        c.beginPath(); c.arc(x, y, 16 * s, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#3d4451';
+        c.fillStyle = 'rgba(255, 224, 130, 0.42)';
+        c.beginPath(); c.arc(x, y, 18 * s, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#5c4b44';
         c.beginPath(); c.arc(x, y, 5, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffe58a';
-        c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff0a6';
+        c.beginPath(); c.arc(x, y, 3.2, 0, Math.PI * 2); c.fill();
         break;
       case 'flower': {
-        const cols = ['#ff7eb6', '#ffd23f', '#ffffff', '#b28dff'];
+        const cols = ['#ff8fc1', '#ffe066', '#ffffff', '#c7a4ff'];
         for (let i = 0; i < 4; i++) {
           const fx = x + Math.cos(i * 1.7 + d.seed * 6) * 10;
           const fy = y + Math.sin(i * 2.3 + d.seed * 6) * 10;
           c.fillStyle = cols[(i + ((d.seed * 4) | 0)) % 4];
           for (let p = 0; p < 5; p++) {
             const a = p * Math.PI * 2 / 5;
-            c.beginPath(); c.arc(fx + Math.cos(a) * 3, fy + Math.sin(a) * 3, 2.4, 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(fx + Math.cos(a) * 3.2, fy + Math.sin(a) * 3.2, 2.5, 0, Math.PI * 2); c.fill();
           }
-          c.fillStyle = '#f59e0b';
-          c.beginPath(); c.arc(fx, fy, 1.8, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#f6ad3c';
+          c.beginPath(); c.arc(fx, fy, 1.9, 0, Math.PI * 2); c.fill();
         }
         break;
       }
       case 'pond':
-        c.fillStyle = '#6cc4e8';
+        c.fillStyle = '#82d4f5';
         c.beginPath(); c.ellipse(x, y, 20 * s, 26 * s, 0, 0, Math.PI * 2); c.fill();
-        c.fillStyle = 'rgba(255,255,255,0.4)';
-        c.beginPath(); c.ellipse(x - 5, y - 8, 6, 3, 0.3, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#5bb36a';
-        c.beginPath(); c.arc(x + 6, y + 8, 4, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.5)';
+        c.lineWidth = 1.6;
+        c.stroke();
+        c.fillStyle = 'rgba(255,255,255,0.5)';
+        c.beginPath(); c.ellipse(x - 5, y - 8, 6.5, 3, 0.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#6cc47a';
+        c.beginPath(); c.arc(x + 6, y + 8, 4.5, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ffa6c9';
+        c.beginPath(); c.arc(x + 6, y + 8, 2.1, 0, Math.PI * 2); c.fill();
         break;
       default:
         break;
@@ -1012,8 +1318,19 @@
     ctx.save();
     ctx.translate(x, y);
 
+    // 人生平衡時的暖金療癒光環
+    if (balanced && state === 'play') {
+      const p = 1 + Math.sin(performance.now() / 160) * 0.08;
+      const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 38 * p);
+      halo.addColorStop(0, 'rgba(255, 240, 150, 0.45)');
+      halo.addColorStop(0.65, 'rgba(255, 196, 100, 0.22)');
+      halo.addColorStop(1, 'rgba(255, 196, 100, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(0, 0, 38 * p, 0, Math.PI * 2); ctx.fill();
+    }
+
     // 影子
-    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fillStyle = 'rgba(75, 50, 38, 0.2)';
     ctx.beginPath(); ctx.ellipse(0, 24, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
 
     ctx.rotate(lean);
@@ -1139,45 +1456,92 @@
     // 道路
     ctx.fillStyle = rgb(cc.road);
     ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H);
-    // 路緣
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.fillRect(ROAD_L, 0, 4, H);
-    ctx.fillRect(ROAD_R - 4, 0, 4, H);
-    // 車道虛線
+    // 柔和晨光漸層灑落跑道，提升療癒氛圍
+    const sunGrad = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+    sunGrad.addColorStop(0, 'rgba(255, 250, 232, 0.22)');
+    sunGrad.addColorStop(1, 'rgba(255, 250, 232, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(ROAD_L, 0, ROAD_R - ROAD_L, H * 0.65);
+
+    // 路緣柔和陰影與奶油白邊線
+    ctx.fillStyle = 'rgba(70, 50, 40, 0.08)';
+    ctx.fillRect(ROAD_L - 3, 0, 3, H);
+    ctx.fillRect(ROAD_R, 0, 3, H);
+    ctx.fillStyle = 'rgba(255, 252, 245, 0.85)';
+    ctx.fillRect(ROAD_L, 0, 4.5, H);
+    ctx.fillRect(ROAD_R - 4.5, 0, 4.5, H);
+
+    // 圓角車道虛線
     ctx.fillStyle = rgb(cc.line);
-    const dash = 60;
+    const dash = 62;
     const doff = scrollY % dash;
     const laneW = (ROAD_R - ROAD_L) / 3;
     for (let l = 1; l < 3; l++) {
-      const lx = ROAD_L + laneW * l - 2;
-      for (let y = -dash + doff; y < H; y += dash) ctx.fillRect(lx, y, 4, dash * 0.5);
+      const lx = ROAD_L + laneW * l - 2.2;
+      for (let y = -dash + doff; y < H; y += dash) {
+        roundRect(ctx, lx, y, 4.4, dash * 0.48, 2.2);
+        ctx.fill();
+      }
     }
     for (const d of decor) drawDecor(d);
+  }
+
+  function drawAmbients() {
+    const col = STAGES[stageIdx].petal || '#ffb7d5';
+    ctx.save();
+    for (const a of ambients) {
+      ctx.save();
+      ctx.globalAlpha = a.alpha;
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.ang);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a.size, a.size * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-a.size * 0.25, -a.size * 0.1, a.size * 0.35, a.size * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function drawBar(x, y, w, key) {
     const m = METERS[key];
     const v = meters[key];
     const low = v < 25;
-    ctx.fillStyle = '#2b2d42';
+    ctx.fillStyle = '#4f4039';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(m.name, x, y + 7);
     const bx = x + 34;
     const bw = w - 34;
-    ctx.fillStyle = '#e4e6ee';
+    ctx.fillStyle = '#efe9e1';
     roundRect(ctx, bx, y, bw, 14, 7); ctx.fill();
     if (v > 0) {
       const blink = low && Math.floor(performance.now() / 180) % 2 === 0;
-      ctx.fillStyle = blink ? '#e23d3d' : m.color;
-      roundRect(ctx, bx, y, Math.max(14, bw * v / 100), 14, 7); ctx.fill();
+      const fw = Math.max(14, bw * v / 100);
+      ctx.fillStyle = blink ? '#e24444' : m.color;
+      roundRect(ctx, bx, y, fw, 14, 7); ctx.fill();
+      // 柔和果凍光澤
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      roundRect(ctx, bx + 2, y + 2, Math.max(8, fw - 4), 5, 2.5); ctx.fill();
     }
   }
 
   function drawHUD() {
-    // 面板
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    roundRect(ctx, 8, 8, W - 16, 78, 14); ctx.fill();
+    // 奶油毛玻璃面板
+    ctx.save();
+    ctx.fillStyle = 'rgba(95, 65, 48, 0.14)';
+    roundRect(ctx, 8, 11, W - 16, 78, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 253, 248, 0.94)';
+    roundRect(ctx, 8, 8, W - 16, 78, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
     const bw = 200;
     drawBar(18, 16, bw, 'health');
     drawBar(18, 38, bw, 'work');
@@ -1185,38 +1549,50 @@
 
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#2b2d42';
     ctx.font = 'bold 12px sans-serif';
     ctx.fillStyle = level.color;
     ctx.fillText(level.name + '｜財富', W - 22, 26);
-    ctx.fillStyle = '#2b2d42';
+    ctx.fillStyle = '#42342f';
     ctx.font = '900 24px sans-serif';
     ctx.fillText(String(Math.floor(score)), W - 22, 50);
     ctx.font = 'bold 13px sans-serif';
-    ctx.fillStyle = '#ff7a3d';
+    ctx.fillStyle = '#f06d38';
     ctx.fillText(Math.floor(age()) + ' 歲・' + STAGES[stageIdx].name, W - 22, 74);
 
-    // 人生平衡
+    // 人生平衡徽章
     if (balanced) {
       const pulse = 1 + Math.sin(performance.now() / 150) * 0.05;
       ctx.save();
-      ctx.translate(W / 2, 104);
+      ctx.translate(W / 2, 106);
       ctx.scale(pulse, pulse);
-      ctx.fillStyle = '#ffb020';
-      roundRect(ctx, -70, -13, 140, 26, 13); ctx.fill();
+      const grad = ctx.createLinearGradient(-74, -13, 74, 13);
+      grad.addColorStop(0, '#ffbe3b');
+      grad.addColorStop(1, '#ff8e42');
+      ctx.fillStyle = grad;
+      roundRect(ctx, -74, -13, 148, 26, 13); ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = '900 14px sans-serif';
+      ctx.font = '900 13px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('人生平衡 財富×' + level.balMul, 0, 1);
+      ctx.fillText('★ 人生平衡 財富×' + level.balMul, 0, 1);
       ctx.restore();
     }
 
-    // 年齡進度條（底部）
+    // 年齡進度條（底部暖金漸層）
     const p = clamp((age() - START_AGE) / (END_AGE - START_AGE), 0, 1);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    roundRect(ctx, 20, H - 16, W - 40, 6, 3); ctx.fill();
+    const barW = W - 40;
+    ctx.fillStyle = 'rgba(72, 52, 44, 0.24)';
+    roundRect(ctx, 20, H - 17, barW, 7, 3.5); ctx.fill();
+    const pg = ctx.createLinearGradient(20, 0, 20 + barW, 0);
+    pg.addColorStop(0, '#ffcf5c');
+    pg.addColorStop(1, '#ff7a59');
+    ctx.fillStyle = pg;
+    const pw = Math.max(7, barW * p);
+    roundRect(ctx, 20, H - 17, pw, 7, 3.5); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    roundRect(ctx, 20, H - 16, Math.max(6, (W - 40) * p), 6, 3); ctx.fill();
+    ctx.beginPath(); ctx.arc(20 + pw, H - 13.5, 4.5, 0, Math.PI * 2); ctx.fill();
   }
 
   function render() {
@@ -1229,16 +1605,21 @@
       for (const o of objects) drawObject(o);
     }
     for (const p of particles) {
-      ctx.globalAlpha = 1 - p.t / p.life;
+      ctx.globalAlpha = clamp(1 - p.t / p.life, 0, 1);
       ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      if (p.shape === 'heart') drawMiniHeart(ctx, p.x, p.y, p.r * 1.15);
+      else if (p.shape === 'star') drawMiniStar(ctx, p.x, p.y, p.r * 1.35);
+      else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
     if (state !== 'title' && state !== 'how' && state !== 'level') drawPlayer();
 
+    // 輕柔飄落的花瓣／光點
+    drawAmbients();
+
     for (const f of floaters) {
       ctx.globalAlpha = clamp(1.1 - f.t, 0, 1);
-      ctx.font = (f.big ? '900 22px' : 'bold 15px') + ' sans-serif';
+      ctx.font = (f.big ? '900 21px' : 'bold 15px') + ' sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#ffffff';
@@ -1250,22 +1631,24 @@
     ctx.restore();
 
     if (flash > 0) {
-      ctx.fillStyle = 'rgba(226,61,61,' + (flash * 1.2) + ')';
+      ctx.fillStyle = 'rgba(226, 68, 68, ' + (flash * 1.1) + ')';
       ctx.fillRect(0, 0, W, H);
     }
 
     if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') {
       drawHUD();
-      if (state !== 'over') drawSweepWarnings();
     }
 
     if (banner) {
       const t = banner.t;
       const alpha = t < 0.3 ? t / 0.3 : t > 1.8 ? (2.2 - t) / 0.4 : 1;
       ctx.globalAlpha = clamp(alpha, 0, 1);
-      ctx.fillStyle = 'rgba(43,45,66,0.8)';
-      roundRect(ctx, W / 2 - 120, H * 0.32 - 36, 240, 72, 16); ctx.fill();
-      ctx.fillStyle = '#ffd23f';
+      ctx.fillStyle = 'rgba(84, 62, 54, 0.86)';
+      roundRect(ctx, W / 2 - 120, H * 0.32 - 36, 240, 72, 18); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe066';
       ctx.font = 'bold 15px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('人生新階段・' + banner.sub, W / 2, H * 0.32 - 14);
@@ -1293,7 +1676,7 @@
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(43,45,66,0.8)';
+      ctx.strokeStyle = 'rgba(84, 62, 54, 0.82)';
       const tip = '用平常握手機的角度拿好，準備出發！';
       ctx.strokeText(tip, W / 2, H * 0.42 + 70);
       ctx.fillStyle = '#ffffff';
@@ -1351,14 +1734,15 @@
       if (k === 'sweep') {
         cv.width = 160;
         cv.height = 64;
-        drawSweepBody(cv.getContext('2d'), 78, 30, 148, 40, 0);
+        drawSweepBody(cv.getContext('2d'), 80, 32, 146, 38, 0, SWEEP_TYPES[0], 80, 1);
         return;
       }
       const size = 64;
       cv.width = size;
       cv.height = size;
       const c = cv.getContext('2d');
-      Draw[k](c, size / 2, size / 2 + 2, 22);
+      c.clearRect(0, 0, size, size);
+      Draw[k](c, size / 2, size / 2 + 1, 23);
     });
   }
 
