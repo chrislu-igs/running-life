@@ -54,14 +54,20 @@ HTML5 單機小遊戲（純 Canvas + Web Audio，執行時不需要任何外部�
 
 ## 開發
 
-需要 Node.js 20.19 以上（建議 22）。
+需要 Node.js 26（版本記錄在 `.nvmrc`，可用 `nvm use` 切換）與 pnpm（版本記錄在 `package.json` 的 `packageManager`）。
+
+還沒安裝 pnpm 的話：
 
 ```bash
-npm install
+npm install -g pnpm
 ```
 
 ```bash
-npm run dev
+pnpm install
+```
+
+```bash
+pnpm dev
 ```
 
 開發伺服器會同時顯示區網網址，手機連同一個 Wi-Fi 就能測試觸控。陀螺儀在 iOS 需要 HTTPS，請用 GitHub Pages 的網址測試。
@@ -82,7 +88,7 @@ npm run dev
 ## 打包
 
 ```bash
-npm run pack
+pnpm zip
 ```
 
 會先執行 `vite build` 產生 `dist/`，再壓成專案根目錄的 `running-life.zip`（`index.html` 位於 zip 最上層，約 1.3MB）。這個 zip 就是要上傳的檔案。
