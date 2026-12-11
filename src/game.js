@@ -23,6 +23,11 @@ const PX_PER_M = 40;     // 40 像素 = 1 公尺
 const M_PER_YEAR = 25;   // 每跑 25 公尺長 1 歲
 const START_AGE = 18;
 const END_AGE = 70;        // 跑到 70 歲過關；最慢的關卡不加速約 2 分 54 秒，不超過 3 分鐘
+const END_DIST = (END_AGE - START_AGE) * M_PER_YEAR * PX_PER_M; // 衝過終點線時的總里程（像素）
+const FIN_BRAKE = 170;     // 世界捲動在終點前這段距離內柔和減速停下
+const FIN_CLEAR = 1400;    // 終點前這段距離不再生成道具與障礙，留一條乾淨的終點大道
+const FIN_SWEEP_CLEAR = 2800; // 橫向障礙需要較長的反應時間，更早停止生成
+const FIN_CHEER_TIME = 2.6;   // 衝線後慶祝多久才顯示結算畫面
 
 const METERS = {
   health: {
@@ -66,6 +71,18 @@ SPRITE_KEYS.forEach((k) => {
   img.src = SPRITE_URLS['./assets/img/item_' + k + '.png'];
   SPRITES[k] = img;
 });
+
+// 終點情境插畫（氣球拱門、家人、好朋友、狗狗、貓貓），由 agy 產生後去背
+const FIN_URLS = import.meta.glob('./assets/img/fin_*.png', { eager: true, query: '?url', import: 'default' });
+const FIN_SPRITES = {};
+['arch', 'family', 'friends', 'dog', 'cat'].forEach((k) => {
+  const url = FIN_URLS['./assets/img/fin_' + k + '.png'];
+  if (!url) return;
+  const img = new Image();
+  img.src = url;
+  FIN_SPRITES[k] = img;
+});
+const finReady = (k) => { const img = FIN_SPRITES[k]; return !!(img && img.complete && img.naturalWidth > 0); };
 
 // 療癒暖色調四季場景
 const STAGES = [
@@ -127,17 +144,35 @@ function resize() {
   canvas.height = Math.round(ch * dpr);
   canvas.style.width = cw + 'px';
   canvas.style.height = ch + 'px';
-  player.y = H - 140;
+  if (!fin) {
+    player.y = H - 140;
+  } else if (fin.phase === 'brake') {
+    // 還在減速：主角回到固定跑位，終點線依新高度重新計算
+    player.y = H - 140;
+    fin.stopDist = finDist();
+    fin.lineY = finStopY() - Math.max(0, fin.stopDist - distPx);
+  } else {
+    // 主角已自己跑向終點：終點線與主角一起平移，讓終點線停在新畫面 60% 高
+    const shift = finStopY() - fin.lineY;
+    fin.lineY += shift;
+    player.y += shift;
+    for (const b of balloons) b.y += shift;
+  }
   checkRotate();
 }
 
 // ================= 遊戲狀態 =================
-let state = 'title'; // title | how | level | count | play | paused | over
+let state = 'title'; // title | how | level | count | play | paused | finish | over
 const player = { x: W / 2, y: 600, vx: 0, r: 16, phase: 0, invuln: 0 };
 let meters, distPx, score, stageIdx, objects, particles, floaters, decor, ambients;
 let nextSpawn, nextDecor, countdown, lastCount, boosting, wasBoosting, balanced;
 let pickups, shake, banner, flash, curColors, playTime, scrollY;
 let nextSweep, sweepIdx;
+let pickCounts = {}; // 本局各種道具撿到幾個（結算畫面「人生事件」的好事）
+let hitCounts = {};  // 本局撞到各種障礙幾次（結算畫面「人生事件」的壞事）
+let fin = null;      // 終點演出狀態：{ phase: brake | run | cheer, t, lineY, crossed, ... }
+let confetti = [];   // 終點彩帶紙花
+let balloons = [];   // 終點放飛的小氣球
 
 function colorsOf(st) {
   return { side: hexToRgb(st.side), side2: hexToRgb(st.side2), road: hexToRgb(st.road), line: hexToRgb(st.line) };
@@ -177,6 +212,8 @@ function reset() {
   wasBoosting = false;
   balanced = false;
   pickups = 0;
+  pickCounts = {};
+  hitCounts = {};
   shake = 0;
   banner = null;
   flash = 0;
@@ -184,8 +221,12 @@ function reset() {
   scrollY = 0;
   curColors = colorsOf(STAGES[0]);
   player.x = W / 2;
+  player.y = H - 140;
   player.vx = 0;
   player.invuln = 0;
+  fin = null;
+  confetti = [];
+  balloons = [];
   // 先鋪滿路邊裝飾
   for (let y = -40; y < H + 40; y += 70) spawnDecor(y);
   nextDecor = 70;
@@ -350,6 +391,7 @@ function updateSweep(o, mult) {
     o.hit = true;
   } else if (overlap) {
     o.hit = true;
+    hitCounts[st.id] = (hitCounts[st.id] || 0) + 1;
     meters.health = Math.max(0, meters.health - 16);
     meters.joy = Math.max(0, meters.joy - 16);
     player.invuln = 1.0;
@@ -494,7 +536,7 @@ function endGame(reasonKey) {
   Sound.stopMusic();
   show('hudBtns', false);
   const win = reasonKey === 'win';
-  if (win) Sound.win(); else Sound.over();
+  if (win) { if (!fin || !fin.crossed) Sound.win(); } else Sound.over(); // 衝線時已播過勝利旋律
   const final = Math.floor(score);
   const best = getBest(level);
   const isNew = final > best;
@@ -504,15 +546,85 @@ function endGame(reasonKey) {
   tag.style.setProperty('--lv', level.color);
   $('overTitle').textContent = win ? '人生圓滿！' : '人生跑完了';
   $('overReason').textContent = win
-    ? '你一路跑到 70 歲，把健康、工作、快樂都顧好了！'
+    ? '你一路跑到 70 歲，家人、好朋友和毛孩們都在終點為你歡呼！'
     : END_TEXT[reasonKey];
   $('overScore').textContent = final;
   $('overAge').textContent = Math.floor(Math.min(age(), END_AGE)) + ' 歲';
   $('overDist').textContent = Math.floor(distPx / PX_PER_M) + ' 公尺';
-  $('overPick').textContent = pickups + ' 個';
+  buildEventList();
   $('overBest').textContent = Math.max(final, best);
   show('overNew', isNew && final > 0);
   setTimeout(() => { if (state === 'over') show('scrOver', true); }, 700);
+}
+
+// 結算畫面「人生事件」：好事（撿到的道具）與壞事（撞到的障礙）各列出圖示與次數，沒發生的不顯示
+const GOOD_ORDER = METER_KEYS.flatMap((k) => METERS[k].items.map((it) => it.type)).concat('cat');
+const BAD_ORDER = METER_KEYS.map((k) => METERS[k].obs).concat(SWEEP_TYPES.map((st) => st.id));
+const EVENT_NAMES = { cat: '貓咪' };
+METER_KEYS.forEach((k) => {
+  METERS[k].items.forEach((it) => { EVENT_NAMES[it.type] = it.name; });
+  EVENT_NAMES[METERS[k].obs] = METERS[k].obsName;
+});
+SWEEP_TYPES.forEach((st) => { EVENT_NAMES[st.id] = st.name; });
+
+function eventChip(key, count, bad) {
+  const it = document.createElement('div');
+  const sweep = SWEEP_TYPES.find((st) => st.id === key);
+  it.className = 'pick-item' + (bad ? ' bad' : '') + (sweep ? ' wide' : '');
+  it.title = EVENT_NAMES[key];
+  const cv = document.createElement('canvas');
+  let label = null;
+  if (sweep) {
+    // 橫向障礙：和遊戲中同色的小條紋長條，旁邊寫上名稱，佔兩格
+    cv.width = 64;
+    cv.height = 40;
+    const c = cv.getContext('2d');
+    const guilt = sweep.id === 'guilt';
+    c.save();
+    roundRect(c, 3, 8, 58, 24, 8);
+    c.fillStyle = guilt ? '#d8b4fe' : '#ffd152';
+    c.fill();
+    c.clip();
+    c.fillStyle = guilt ? '#7e22ce' : '#3a3d56';
+    for (let sx = -24; sx < 64; sx += 16) {
+      c.beginPath(); c.moveTo(sx, 32); c.lineTo(sx + 8, 32); c.lineTo(sx + 32, 8); c.lineTo(sx + 24, 8); c.closePath(); c.fill();
+    }
+    c.restore();
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 2.4;
+    roundRect(c, 3, 8, 58, 24, 8);
+    c.stroke();
+    label = document.createElement('span');
+    label.className = 'ev-name ' + (guilt ? 'ev-guilt' : 'ev-overtime');
+    label.textContent = sweep.name;
+  } else {
+    cv.width = 56;
+    cv.height = 56;
+    Draw[key](cv.getContext('2d'), 28, 29, bad ? 19 : 21);
+  }
+  const n = document.createElement('b');
+  n.textContent = '×' + count;
+  if (label) it.append(cv, label, n); else it.append(cv, n);
+  return it;
+}
+
+function buildEventList() {
+  const list = $('pickList');
+  list.textContent = '';
+  const good = GOOD_ORDER.filter((k) => pickCounts[k] > 0);
+  const bad = BAD_ORDER.filter((k) => hitCounts[k] > 0);
+  const badTotal = bad.reduce((sum, k) => sum + hitCounts[k], 0);
+  $('overGood').textContent = '好事 ' + pickups;
+  $('overBad').textContent = '壞事 ' + badTotal;
+  if (!good.length && !bad.length) {
+    const p = document.createElement('div');
+    p.className = 'pick-empty';
+    p.textContent = '這次沒有遇到人生事件，下次試試看！';
+    list.append(p);
+    return;
+  }
+  good.forEach((k) => list.append(eventChip(k, pickCounts[k], false)));
+  bad.forEach((k) => list.append(eventChip(k, hitCounts[k], true)));
 }
 
 let toastTimer = null;
@@ -582,6 +694,13 @@ function update(dt) {
     }
     return;
   }
+  if (state === 'finish') {
+    // 終點演出無法用暫停選單中斷；手機轉成橫向時先停住，轉回直向再繼續
+    if (!$('scrRotate').classList.contains('hidden')) return;
+    updateFinish(dt);
+    return;
+  }
+  if (state === 'over') { if (fin && fin.crossed) updateFinishFx(dt, 0); return; }
   if (state !== 'play') return;
 
   playTime += dt;
@@ -624,14 +743,16 @@ function update(dt) {
   }
 
   // 生成
+  const finRem = finDist() - distPx;
   nextSpawn -= dy;
   if (nextSpawn <= 0) {
-    spawnRow();
+    if (finRem > FIN_CLEAR) spawnRow(); // 終點大道保持淨空
+
     nextSpawn += Math.max(150, 235 - (a - START_AGE) * 1.1) / level.density;
   }
   nextSweep -= dt;
   if (nextSweep <= 0) {
-    spawnSweep();
+    if (finRem > FIN_SWEEP_CLEAR) spawnSweep();
     nextSweep = rand(9, 14) / level.density;
   }
 
@@ -662,6 +783,7 @@ function update(dt) {
         for (const mk of METER_KEYS) meters[mk] = Math.min(100, meters[mk] + 14);
         score += level.itemVal * 2 * mult;
         pickups++;
+        pickCounts.cat = (pickCounts.cat || 0) + 1;
         Sound.pick('cat');
         burst(o.x, o.y, '#ff85a2', 10, 'heart');
         burst(o.x, o.y, '#ffd166', 10, 'star');
@@ -674,6 +796,7 @@ function update(dt) {
         meters[o.meter] = Math.min(100, meters[o.meter] + 22);
         score += level.itemVal * mult;
         pickups++;
+        pickCounts[o.type] = (pickCounts[o.type] || 0) + 1;
         Sound.pick(o.type);
         burst(o.x, o.y, METERS[o.meter].color, 10, o.meter === 'joy' ? 'heart' : 'star');
         const label = (o.name ? o.name + ' ' : '') + '+' + METERS[o.meter].name;
@@ -683,6 +806,7 @@ function update(dt) {
       const rr = o.r + player.r - 6;
       if (d2 < rr * rr) {
         o.dead = true;
+        hitCounts[o.type] = (hitCounts[o.type] || 0) + 1;
         meters[o.meter] = Math.max(0, meters[o.meter] - 26);
         player.invuln = 1.0;
         shake = 0.3;
@@ -703,6 +827,19 @@ function update(dt) {
     !(o.kind === 'sweep' && (o.dir > 0 ? o.x - o.w / 2 > W + 20 : o.x + o.w / 2 < -20)));
 
   // 特效
+  updateFx(dt, dy);
+
+  // 加速時的煙塵
+  if (boosting && Math.random() < 0.6) {
+    particles.push({ x: player.x + rand(-10, 10), y: player.y + 18, vx: rand(-30, 30), vy: rand(20, 60), t: 0, life: 0.4, color: 'rgba(255,255,255,0.7)', r: rand(3, 6) });
+  }
+
+  // 結束判定：量表歸零就結束；看到終點線後柔和減速，進入終點演出
+  for (const k of METER_KEYS) if (meters[k] <= 0) { endGame(k); return; }
+  if (finDist() - distPx <= FIN_BRAKE) startFinish(speed);
+}
+
+function updateFx(dt, dy) {
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt + dy * 0.3; p.t += dt; }
   particles = particles.filter((p) => p.t < p.life);
   for (const f of floaters) { f.t += dt; f.y -= 50 * dt; }
@@ -710,16 +847,148 @@ function update(dt) {
   if (banner) { banner.t += dt; if (banner.t > 2.2) banner = null; }
   if (shake > 0) shake -= dt;
   if (flash > 0) flash -= dt;
-
-  // 加速時的煙塵
-  if (boosting && Math.random() < 0.6) {
-    particles.push({ x: player.x + rand(-10, 10), y: player.y + 18, vx: rand(-30, 30), vy: rand(20, 60), t: 0, life: 0.4, color: 'rgba(255,255,255,0.7)', r: rand(3, 6) });
-  }
-
-  // 結束判定
-  for (const k of METER_KEYS) if (meters[k] <= 0) { endGame(k); return; }
-  if (a >= END_AGE) endGame('win');
 }
+
+// ================= 終點演出 =================
+// 終點線位置跟著里程走：世界停下時終點線停在畫面 60% 高，主角再往前跑到終點線時剛好滿 70 歲
+const finStopY = () => Math.round(H * 0.6);
+const finDist = () => END_DIST - (H - 140 - finStopY());
+function finLineY() { return fin ? fin.lineY : finStopY() - (finDist() - distPx); }
+
+const CONFETTI_COLS = ['#ff9eb8', '#ffd166', '#8fd6a8', '#8ec5ff', '#c9a7ff', '#ffb37a', '#fffaf0'];
+const BALLOON_COLS = ['#ffa8b8', '#ffd98a', '#a6e3c0', '#a9d3ff', '#d8b8ff', '#ffbf94'];
+
+function startFinish(speed) {
+  const lineY = finLineY();
+  state = 'finish';
+  fin = {
+    phase: 'brake', t: 0, total: 0, v0: Math.max(speed, 200),
+    stopDist: finDist(), lineY, crossed: false, crossT: 0,
+    mult: balanced ? level.balMul : 1 // 最後一段里程沿用進入終點前的財富倍率
+  };
+  Sound.stopMusic(); // 終點前安靜下來，迎接衝線的歡呼
+  boosting = false;
+  wasBoosting = false;
+  balanced = false;
+  player.invuln = 0;
+  touch.active = false;
+  touch.boost = false;
+  clearKeys();
+  show('hudBtns', false);
+}
+
+function updateFinish(dt) {
+  fin.t += dt;
+  fin.total += dt;
+  let dy = 0;
+  if (fin.phase === 'brake') {
+    // 世界捲動柔和減速，終點拱門與等待的家人好友停在畫面中間
+    const rem = Math.max(0, fin.stopDist - distPx);
+    const v = Math.max(45, fin.v0 * Math.sqrt(rem / FIN_BRAKE));
+    dy = Math.min(rem, v * dt);
+    distPx += dy;
+    score += (dy / PX_PER_M) * level.distMul * fin.mult;
+    fin.lineY += dy;
+    scrollWorld(dy);
+    updatePlayerAnim(dt, v);
+    if (rem - dy <= 0.5) { fin.phase = 'run'; fin.t = 0; }
+  } else if (fin.phase === 'run') {
+    // 主角自己往前跑過終點線，跑進家人好友的懷抱
+    const target = fin.lineY - 16;
+    const gap = Math.max(0, player.y - target);
+    const vy = clamp(gap * 3, 70, 230);
+    const step = Math.min(gap, vy * dt);
+    player.y -= step;
+    const run = Math.min(step, Math.max(0, END_DIST - distPx));
+    distPx += run;
+    score += (run / PX_PER_M) * level.distMul * fin.mult;
+    updatePlayerAnim(dt, vy * 1.4);
+    if (!fin.crossed && player.y <= fin.lineY) celebrate();
+    if (gap - step <= 0.5) {
+      player.y = target;
+      if (!fin.crossed) celebrate();
+      fin.phase = 'cheer';
+      fin.t = 0;
+    }
+  } else if (fin.phase === 'cheer' && fin.t >= FIN_CHEER_TIME) {
+    endGame('win');
+    return;
+  }
+  // 慢慢回到跑道中央
+  player.vx = (W / 2 - player.x) * 2.2;
+  player.x = lerp(player.x, W / 2, Math.min(1, dt * 2.6));
+
+  for (const o of objects) {
+    o.t += dt;
+    o.y += dy;
+    if (o.kind === 'sweep') o.x += o.vx * dt;
+  }
+  objects = objects.filter((o) => !o.dead && o.y < H + 60 &&
+    !(o.kind === 'sweep' && (o.dir > 0 ? o.x - o.w / 2 > W + 20 : o.x + o.w / 2 < -20)));
+  updateColors(dt);
+  updateAmbients(dt, Math.max(60, dy / Math.max(dt, 0.001)));
+  updateFinishFx(dt, dy);
+}
+
+function makeConfetti(fromArch) {
+  const col = CONFETTI_COLS[(Math.random() * CONFETTI_COLS.length) | 0];
+  const top = fin ? fin.lineY - archHeight() * 0.85 : 0;
+  return {
+    x: fromArch ? rand(70, W - 70) : rand(-10, W + 10),
+    y: fromArch ? top + rand(-20, 30) : rand(-40, -10),
+    vx: fromArch ? rand(-150, 150) : rand(-20, 20),
+    vy: fromArch ? rand(-330, -120) : rand(40, 90),
+    rot: rand(0, Math.PI * 2), vr: rand(-7, 7), ph: rand(0, 6),
+    w: rand(5, 8.5), h: rand(3, 5), color: col, heart: Math.random() < 0.18
+  };
+}
+
+function celebrate() {
+  fin.crossed = true;
+  fin.crossT = 0;
+  distPx = END_DIST;
+  Sound.stopMusic();
+  Sound.win();
+  Sound.cheer();
+  burst(player.x, fin.lineY - 10, '#ffd166', 16, 'star');
+  burst(player.x, fin.lineY - 10, '#ff85a2', 14, 'heart');
+  for (let i = 0; i < 110; i++) confetti.push(makeConfetti(true));
+  const archTop = fin.lineY - archHeight();
+  for (let i = 0; i < 10; i++) {
+    balloons.push({
+      x: rand(60, W - 60), y: archTop + rand(0, 70), vy: rand(-75, -42),
+      r: rand(9, 13), color: BALLOON_COLS[i % BALLOON_COLS.length], ph: rand(0, 6)
+    });
+  }
+  if (navigator.vibrate) { try { navigator.vibrate([60, 40, 90]); } catch (e) { /* 忽略 */ } }
+}
+
+function updateFinishFx(dt, dy) {
+  updateFx(dt, dy);
+  if (!fin || !fin.crossed) return;
+  fin.crossT += dt;
+  // 慶祝期間持續飄落少量紙花，家人好友頭上冒出小愛心
+  if (confetti.length < 80 && Math.random() < 0.55) confetti.push(makeConfetti(false));
+  if (Math.random() < dt * 5) {
+    particles.push({ x: rand(80, W - 80), y: fin.lineY - rand(60, 130), vx: rand(-12, 12), vy: rand(-55, -30), t: 0, life: 1.3, color: '#ff8fab', r: rand(3.5, 5.5), shape: 'heart' });
+  }
+  for (const c of confetti) {
+    c.ph += dt * 3;
+    c.vy = Math.min(c.vy + 420 * dt, 95);
+    c.vx *= 1 - Math.min(1, dt * 1.6);
+    c.x += (c.vx + Math.sin(c.ph) * 26) * dt;
+    c.y += c.vy * dt;
+    c.rot += c.vr * dt;
+  }
+  confetti = confetti.filter((c) => c.y < H + 20);
+  for (const b of balloons) {
+    b.ph += dt * 2;
+    b.x += Math.sin(b.ph) * 18 * dt;
+    b.y += b.vy * dt;
+  }
+  balloons = balloons.filter((b) => b.y > -80);
+}
+
 
 function updateControls(dt) {
   const maxV = 460;
@@ -1362,6 +1631,170 @@ function drawDecor(d) {
   }
 }
 
+// ================= 繪圖：終點情境 =================
+const ARCH_W = 420;
+function archHeight() {
+  const img = FIN_SPRITES.arch;
+  return finReady('arch') ? ARCH_W * img.naturalHeight / img.naturalWidth : 248;
+}
+const TAPE_L = 84;      // 終點彩帶綁在左右拱門柱的內側
+const TAPE_R = W - 84;
+
+// 以腳底為基準畫終點插畫（可上下彈跳與左右搖擺）
+function drawFinSprite(key, cx, footY, w, bob, rot) {
+  if (!finReady(key)) return;
+  const img = FIN_SPRITES[key];
+  const h = w * img.naturalHeight / img.naturalWidth;
+  ctx.save();
+  ctx.translate(cx, footY + (bob || 0));
+  if (rot) ctx.rotate(rot);
+  // 柔和腳底影子
+  ctx.fillStyle = 'rgba(85, 58, 42, 0.16)';
+  ctx.beginPath(); ctx.ellipse(0, -2, w * 0.42, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(img, -w / 2, -h, w, h);
+  ctx.restore();
+}
+
+function finVisible(lineY) {
+  return state !== 'title' && state !== 'how' && state !== 'level' &&
+    lineY > -30 && lineY - archHeight() < H + 30;
+}
+
+// 跑道上的終點線：奶油 × 可可色棋盤格，線前方漆上「人生終點」
+function drawFinishGround(lineY) {
+  const sq = 8;
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0, x = ROAD_L; x < ROAD_R; i++, x += sq) {
+      ctx.fillStyle = (i + row) % 2 === 0 ? '#fffaf0' : '#8a6552';
+      ctx.fillRect(x, lineY - sq + row * sq, Math.min(sq, ROAD_R - x), sq);
+    }
+  }
+  ctx.fillStyle = 'rgba(255, 250, 240, 0.85)';
+  ctx.font = '900 30px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('人生終點', W / 2, lineY + 46);
+}
+
+// 在終點後方等待的家人、好朋友、狗狗與貓貓
+function drawFinishCrowd(lineY) {
+  const t = performance.now() / 1000;
+  const party = !!(fin && fin.crossed);
+  const hop = (sp, ph, amp) => -Math.abs(Math.sin(t * sp + ph)) * amp;
+  const footY = lineY - 30;
+  drawFinSprite('family', 140, footY, 150, party ? hop(6, 0, 6) : hop(2.2, 0, 2));
+  drawFinSprite('friends', 292, footY - 2, 138, party ? hop(6, 1.1, 6) : hop(2.2, 1.3, 2));
+  drawFinSprite('dog', 112, lineY - 8, 50, party ? hop(9, 0.4, 10) : hop(3, 0.4, 2));
+  drawFinSprite('cat', 318, lineY - 8, 46, party ? hop(5, 2, 3) : 0, Math.sin(t * (party ? 6 : 2)) * (party ? 0.12 : 0.05));
+}
+
+function drawFinishArch(lineY) {
+  const ah = archHeight();
+  if (finReady('arch')) ctx.drawImage(FIN_SPRITES.arch, W / 2 - ARCH_W / 2, lineY - ah + 6, ARCH_W, ah);
+  // 拱門頂端的奶油色緞帶招牌
+  const by = lineY - ah + 34;
+  ctx.fillStyle = 'rgba(95, 65, 48, 0.18)';
+  roundRect(ctx, W / 2 - 74, by - 14, 148, 32, 14); ctx.fill();
+  ctx.fillStyle = '#fffaf0';
+  roundRect(ctx, W / 2 - 76, by - 17, 152, 32, 14); ctx.fill();
+  ctx.strokeStyle = '#6b4836';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#e0703a';
+  ctx.font = '900 16px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('人生圓滿 GOAL', W / 2, by);
+}
+
+// 終點彩帶：衝線前橫跨跑道，衝線後斷成兩半往兩側柱子垂下擺動
+function drawFinishTape(lineY) {
+  const y = lineY - 10;
+  ctx.save();
+  ctx.lineCap = 'round';
+  const stroke = (pts) => {
+    ctx.strokeStyle = '#6b4836';
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); ctx.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]); ctx.stroke();
+    ctx.strokeStyle = '#ff8fab';
+    ctx.lineWidth = 4.4;
+    ctx.stroke();
+  };
+  if (!fin || !fin.crossed) {
+    stroke([TAPE_L, y, W / 2, y + 12, TAPE_R, y]);
+  } else {
+    const k = fin.crossT;
+    // 斷開的彩帶往下飄落、微微捲起，停在柱子旁
+    const settle = 1 - Math.exp(-k * 4);
+    const len = (TAPE_R - TAPE_L) / 2 * (1 - 0.45 * settle);
+    const a = 0.75 * settle + Math.sin(k * 9) * 0.3 * Math.exp(-k * 2);
+    const dx = Math.cos(a) * len;
+    const dy = Math.sin(a) * len;
+    stroke([TAPE_L, y, TAPE_L + dx * 0.55, y + dy * 0.35 + 6, TAPE_L + dx, y + dy]);
+    stroke([TAPE_R, y, TAPE_R - dx * 0.55, y + dy * 0.35 + 6, TAPE_R - dx, y + dy]);
+  }
+  ctx.restore();
+}
+
+function drawFinishFx() {
+  for (const b of balloons) {
+    ctx.strokeStyle = 'rgba(107, 72, 54, 0.6)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(b.x, b.y + b.r * 1.15);
+    ctx.quadraticCurveTo(b.x + Math.sin(b.ph) * 5, b.y + b.r * 1.9, b.x, b.y + b.r * 2.8);
+    ctx.stroke();
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r * 0.86, b.r * 1.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6b4836';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.3, b.y - b.r * 0.4, b.r * 0.2, b.r * 0.32, -0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  for (const c of confetti) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = c.color;
+    if (c.heart) {
+      drawMiniHeart(ctx, 0, 0, c.w * 0.6);
+    } else {
+      ctx.scale(1, Math.cos(c.ph * 2));
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+    }
+    ctx.restore();
+  }
+}
+
+// 衝線後的大標題
+function drawFinishTitle() {
+  const k = fin.crossT;
+  // 拱門上方空間不夠（矮螢幕）時，改把標題放在終點線下方
+  const above = fin.lineY - archHeight() - 48;
+  const y = above >= 110 ? above : fin.lineY + 120;
+  const sc = 1 + 0.28 * Math.exp(-k * 5) * Math.cos(k * 16);
+  ctx.save();
+  ctx.globalAlpha = clamp(k * 5, 0, 1);
+  ctx.translate(W / 2, y);
+  ctx.scale(sc, sc);
+  ctx.font = '900 40px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 9;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#ffffff';
+  ctx.strokeText('人生圓滿！', 0, 0);
+  const g = ctx.createLinearGradient(-100, 0, 100, 0);
+  g.addColorStop(0, '#ffa23f');
+  g.addColorStop(1, '#ff6f91');
+  ctx.fillStyle = g;
+  ctx.fillText('人生圓滿！', 0, 0);
+  ctx.font = 'bold 16px sans-serif';
+  ctx.lineWidth = 5;
+  ctx.strokeText('70 歲・大家都在終點等你', 0, 34);
+  ctx.fillStyle = '#6b4836';
+  ctx.fillText('70 歲・大家都在終點等你', 0, 34);
+  ctx.restore();
+}
+
 // ================= 繪圖：玩家 =================
 function drawPlayer() {
   const x = player.x;
@@ -1376,8 +1809,9 @@ function drawPlayer() {
   const hairHi = a < 40 ? '#f0ba7d' : a < 55 ? '#ded3c8' : '#ffffff';
   const blue = '#4589f5';
   const orange = '#ff9636';
-  const sw = Math.sin(player.phase);
-  const bounce = -Math.abs(sw) * 3.6;
+  const cheer = !!(fin && fin.crossed && (fin.phase === 'cheer' || state === 'over'));
+  const sw = cheer ? 0 : Math.sin(player.phase);
+  const bounce = cheer ? -Math.abs(Math.sin(performance.now() / 160)) * 9 : -Math.abs(sw) * 3.6;
   const sq = Math.cos(player.phase * 2) * 0.04;
   const lean = clamp(player.vx / 1150, -0.32, 0.32);
 
@@ -1459,10 +1893,21 @@ function drawPlayer() {
   // 3. 擺動小手與奶油白短袖
   const arms = [[-20.5, -sw, -1], [13.5, sw, 1]];
   for (const [ax, k, side] of arms) {
-    const ay = k * 5.2;
     ctx.fillStyle = skinG;
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.9;
+    if (cheer) {
+      // 雙手往斜上方高舉揮動
+      const wave = Math.sin(performance.now() / 150 + side) * 0.18;
+      ctx.save();
+      ctx.translate(side * 15, -10);
+      ctx.rotate(-side * 2.55 + wave);
+      roundRect(ctx, -3.25, 0, 6.5, 14, 3.2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 15, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    const ay = k * 5.2;
     roundRect(ctx, ax + (side < 0 ? 0.5 : 0), -7 + ay, 6.5, 13, 3.2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.arc(ax + (side < 0 ? 3.8 : 3.2), 5.5 + ay, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
@@ -1764,8 +2209,16 @@ function render() {
   if (shake > 0) ctx.translate(rand(-5, 5) * shake * 3, rand(-5, 5) * shake * 3);
   drawScene();
 
+  const lineY = finLineY();
+  const showFin = finVisible(lineY);
+  if (showFin) drawFinishGround(lineY);
   if (state !== 'title' && state !== 'how' && state !== 'level') {
     for (const o of objects) drawObject(o);
+  }
+  if (showFin) {
+    drawFinishCrowd(lineY);
+    drawFinishArch(lineY);
+    drawFinishTape(lineY);
   }
   for (const p of particles) {
     ctx.globalAlpha = clamp(1 - p.t / p.life, 0, 1);
@@ -1776,6 +2229,7 @@ function render() {
   }
   ctx.globalAlpha = 1;
   if (state !== 'title' && state !== 'how' && state !== 'level') drawPlayer();
+  if (fin && fin.crossed) drawFinishFx();
 
   // 輕柔飄落的花瓣／光點
   drawAmbients();
@@ -1798,9 +2252,14 @@ function render() {
     ctx.fillRect(0, 0, W, H);
   }
 
-  if (state === 'play' || state === 'count' || state === 'paused' || state === 'over') {
+  if (state === 'play' || state === 'count' || state === 'paused' || (state === 'over' && !fin)) {
     drawHUD();
+  } else if (state === 'finish') {
+    // 進入終點演出後 HUD 淡出，讓畫面留給終點拱門與家人好友
+    const ha = clamp(1 - fin.total * 2.2, 0, 1);
+    if (ha > 0) { ctx.globalAlpha = ha; drawHUD(); ctx.globalAlpha = 1; }
   }
+  if (fin && fin.crossed) drawFinishTitle();
 
   if (banner) {
     const t = banner.t;
