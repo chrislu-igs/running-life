@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f6d8c4">
 <title>跑跑人生</title>
-<link rel="icon" href="favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=20261210">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
 <div id="wrap">
@@ -123,12 +122,12 @@
     <div class="hero-stage">
       <div class="hero-frame">
         <div class="hero-glow"></div>
-        <img class="hero-char" src="img/hero_cutout.png" alt="跑跑人生主角">
+        <img class="hero-char" src="./src/assets/img/hero_cutout.png" alt="跑跑人生主角">
       </div>
-      <img class="charm c-cat" src="img/item_cat.png" alt="" aria-hidden="true">
-      <img class="charm c-sun" src="img/item_sunflower.png" alt="" aria-hidden="true">
-      <img class="charm c-tea" src="img/item_tea.png" alt="" aria-hidden="true">
-      <img class="charm c-heart" src="img/item_heart.png" alt="" aria-hidden="true">
+      <img class="charm c-cat" src="./src/assets/img/item_cat.png" alt="" aria-hidden="true">
+      <img class="charm c-sun" src="./src/assets/img/item_sunflower.png" alt="" aria-hidden="true">
+      <img class="charm c-tea" src="./src/assets/img/item_tea.png" alt="" aria-hidden="true">
+      <img class="charm c-heart" src="./src/assets/img/item_heart.png" alt="" aria-hidden="true">
     </div>
     <div class="subtitle">從 18 歲跑到 70 歲，平衡健康、工作、快樂</div>
     <div class="menu">
@@ -169,7 +168,7 @@
           <canvas class="ico" data-k="cloud"></canvas><span>壓力：扣<b class="c-j">快樂</b></span>
         </div>
         <div class="how-row wide row-cat">
-          <img class="ico cat-ico" src="img/item_cat.png" alt="貓咪">
+          <img class="ico cat-ico" src="./src/assets/img/item_cat.png" alt="貓咪">
           <span><b class="c-b">療癒貓咪</b>：嚕貓最舒壓！一次回復<b class="c-h">健康</b>、<b class="c-w">工作</b>、<b class="c-j">快樂</b>三條量表，再拿雙倍財富！</span>
         </div>
         <div class="how-row wide row-sweep">
@@ -202,7 +201,7 @@
   <div id="scrOver" class="screen hidden">
     <div class="card over">
       <div class="over-head">
-        <img class="face" src="img/face.png" alt="">
+        <img class="face" src="./src/assets/img/face.png" alt="">
         <div class="over-title">
           <div id="overLevel" class="level-tag"></div>
           <h2 id="overTitle">人生跑完了</h2>
@@ -233,7 +232,6 @@
 
   <div id="toast" class="toast hidden"></div>
 </div>
-<script src="js/sound.js?v=20261210"></script>
-<script src="js/game.js?v=20261210"></script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

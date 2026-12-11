@@ -1,6 +1,6 @@
 # 跑跑人生
 
-HTML5 單機小遊戲（純 Canvas + Web Audio，無外部程式庫）。遊戲檔案都在 `game/` 資料夾，用瀏覽器開啟 `game/index.html` 就能玩。
+HTML5 單機小遊戲（純 Canvas + Web Audio，執行時不需要任何外部程式庫）。用 [Vite](https://vite.dev/) 開發與打包，打包後所有 JS、CSS 與圖片都內嵌在單一 `dist/index.html`，直接雙擊開啟也能玩。
 
 線上試玩（GitHub Pages）：https://chrislu-igs.github.io/running-life/
 
@@ -50,7 +50,43 @@ HTML5 單機小遊戲（純 Canvas + Web Audio，無外部程式庫）。遊戲�
 ## 上傳用圖片（`store_assets/`，不要放進遊戲 zip）
 - `icon_512x512.png`：正方形遊戲圖示
 - `cover_1024x500.png`：橫式封面圖
-- `running_life.ico`：主角臉部圖示（16～256 多尺寸，遊戲內的 `game/favicon.ico` 也是同一張）
+- `running_life.ico`：主角臉部圖示（16～256 多尺寸，遊戲內的 `public/favicon.ico` 也是同一張）
+
+## 開發
+
+需要 Node.js 20.19 以上（建議 22）。
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+開發伺服器會同時顯示區網網址，手機連同一個 Wi-Fi 就能測試觸控。陀螺儀在 iOS 需要 HTTPS，請用 GitHub Pages 的網址測試。
+
+### 專案結構
+
+| 路徑 | 說明 |
+|---|---|
+| `index.html` | 頁面結構與各畫面（Vite 進入點） |
+| `src/main.js` | 進入點，載入樣式與主程式 |
+| `src/game.js` | 遊戲主程式 |
+| `src/sound.js` | Web Audio 音效與背景音樂 |
+| `src/style.css` | 介面樣式 |
+| `src/assets/img/` | 插畫與道具圖，打包時內嵌進 `index.html` |
+| `public/` | 原樣複製的檔案（`favicon.ico`、`apple-touch-icon.png`） |
+| `scripts/pack.mjs` | 把 `dist/` 壓成上傳用 zip |
 
 ## 打包
-進入 `game/` 資料夾，選取裡面所有檔案與資料夾（`index.html`、`favicon.ico`、`css`、`js`、`img`）壓成 zip，讓 `index.html` 位於 zip 最上層。
+
+```bash
+npm run pack
+```
+
+會先執行 `vite build` 產生 `dist/`，再壓成專案根目錄的 `running-life.zip`（`index.html` 位於 zip 最上層，約 1.3MB）。這個 zip 就是要上傳的檔案。
+
+- `vite.config.js` 使用 `vite-plugin-singlefile`，把 JS、CSS、圖片全部內嵌，避免用 `file://` 開啟時 module script 被瀏覽器的 CORS 規則擋下而白畫面。
+- 已關閉 Vite 的 modulepreload polyfill，打包結果不含任何 `fetch` 等網路請求。
+- 推送到 `main` 後，GitHub Actions 會自動 build 並部署 `dist/` 到 GitHub Pages。
