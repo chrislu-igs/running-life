@@ -51,6 +51,7 @@ HTML5 單機小遊戲（純 Canvas + Web Audio，執行時不需要任何外部�
 ## 上傳用圖片（`store_assets/`，不要放進遊戲 zip）
 - `icon_512x512.png`：正方形遊戲圖示
 - `cover_1024x500.png`：橫式封面圖
+- `cover_1024x500_anim.png`：橫式封面圖的動態版（APNG，2 秒循環；不支援動畫時顯示與靜態封面相同的畫面），由 `scripts/make_cover_apng.py` 產生
 - `running_life.ico`：主角臉部圖示（16～256 多尺寸，遊戲內的 `public/favicon.ico` 也是同一張）
 
 ## 開發
@@ -85,6 +86,7 @@ pnpm dev
 | `src/assets/img/` | 插畫與道具圖，打包時內嵌進 `index.html`（`fin_*.png` 為終點情境插畫，用 AI 生成後去背） |
 | `public/` | 原樣複製的檔案（`favicon.ico`、`apple-touch-icon.png`） |
 | `scripts/pack.mjs` | 把 `dist/` 壓成上傳用 zip |
+| `scripts/make_cover_apng.py` | 在靜態封面上疊加煙火、紙花、掃光等特效，產生動態封面 APNG（需要 Python、Pillow、numpy）：`python scripts/make_cover_apng.py store_assets/cover_1024x500.png store_assets/cover_1024x500_anim.png` |
 
 ## 打包
 
