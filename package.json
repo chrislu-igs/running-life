@@ -2,12 +2,16 @@
   "name": "running-life",
   "private": true,
   "version": "1.0.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "pack": "vite build && node scripts/pack.mjs"
+    "zip": "vite build && node scripts/pack.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.2",
