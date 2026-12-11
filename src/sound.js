@@ -149,6 +149,17 @@ export const Sound = {
       this.tone(f, i === 5 ? 0.6 : 0.18, { type: 'triangle', vol: 0.25, when: i * 0.13 }));
   },
 
+  // 衝過終點：家人好友的歡呼拍手、狗狗「汪汪」與貓咪「喵～」
+  cheer() {
+    for (let i = 0; i < 18; i++) {
+      this.noise(0.05, { vol: 0.1 + Math.random() * 0.06, type: 'bandpass', freq: 1300 + Math.random() * 1700, when: 0.05 + i * 0.08 + Math.random() * 0.04 });
+    }
+    this.tone(540, 0.1, { type: 'square', vol: 0.08, to: 330, when: 0.6 });
+    this.tone(560, 0.1, { type: 'square', vol: 0.08, to: 340, when: 0.78 });
+    this.tone(720, 0.11, { type: 'sine', vol: 0.22, to: 1080, when: 1.15 });
+    this.tone(1080, 0.24, { type: 'sine', vol: 0.2, to: 680, when: 1.25 });
+  },
+
   startMusic() {
     if (!this.ctx || this.timer) return;
     this.nextNote = this.ctx.currentTime + 0.1;
